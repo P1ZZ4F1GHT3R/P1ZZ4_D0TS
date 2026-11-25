@@ -676,7 +676,7 @@ RowLayout {
                                 id: playPauseButton
                                 readonly property bool isPlaying: Boolean(mpris.activePlayer && mpris.activePlayer.isPlaying)
 
-                                Layout.preferredWidth: Variables.circleWidth * 1.5
+                                Layout.preferredWidth: Variables.circleWidth * 3
                                 Layout.preferredHeight: Variables.circleHeight * 1.5
                                 radius: Variables.circleRadius
                                 color: Variables.borderColor

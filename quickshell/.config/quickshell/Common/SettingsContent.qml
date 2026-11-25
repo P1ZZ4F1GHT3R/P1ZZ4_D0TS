@@ -59,8 +59,6 @@ Item {
         }
     }
 
-    // Choreographed entrance: navigation rail slides in from the left frame edge,
-    // followed slightly later by the main settings card area.
     ParallelAnimation {
         id: openAnim
 
@@ -103,7 +101,6 @@ Item {
         }
     }
 
-    // Reversed exit transition: cards fade/slide out while navigation rail retracts left
     ParallelAnimation {
         id: closeAnim
 
@@ -146,7 +143,6 @@ Item {
         }
     }
 
-    // Left category rail aligned with the left inner shell edge
     Rectangle {
         id: navRail
 
@@ -298,7 +294,6 @@ Item {
         }
     }
 
-// Main scrollable settings card surface, centered on the screen
     Item {
         id: contentArea
 

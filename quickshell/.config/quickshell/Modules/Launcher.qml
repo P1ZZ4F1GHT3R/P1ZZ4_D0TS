@@ -42,6 +42,13 @@ Rectangle {
         searchInput.forceInputFocus();
     }
 
+    Component.onCompleted: {
+        if (!Variables.settingsOpen && Variables.launcherMode === "settings") {
+            Variables.launcherMode = "apps";
+        }
+        root.searchMode = Variables.launcherMode;
+    }
+
     implicitWidth: Variables.launcherOpen ? ((Variables.wallpaperPicker || searchMode === "wallpaper") ? Variables.wallpaperPickerWidth : Variables.launcherWidth) : Variables.launcherWidth / 3
     implicitHeight: Variables.launcherOpen ? (
         searchMode === "wallpaper" ? baseHeight + Variables.wallpaperPickerHeight : 
@@ -370,7 +377,7 @@ Rectangle {
                     if (root.searchMode === "emoji") return "Search emojis...";
                     if (root.searchMode === "nerdfont") return "Search NerdFont icons...";
                     if (root.searchMode === "settings") return "Search settings...";
-                    return "Search apps or settings (type / for commands)...";
+                    return "Search apps (type / for commands)...";
                 }
 
                 onHasFocusChanged: {
@@ -677,8 +684,6 @@ Rectangle {
                         });
                     }
                 }
-
-                scoredItems = scoredItems.concat(collectMatchingSettings(lowerQuery, false));
             }
         } else if (root.searchMode === "settings") {
             if (query.trim().length === 0) return;
@@ -851,6 +856,15 @@ Rectangle {
     Process { id: actionProcess }
 
     Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            if (Variables.launcherOpen && root.searchMode === "apps" && searchInput.text.trim().length > 0) {
+                root.filterResults(searchInput.text);
+            }
+        }
+    }
+
+    Connections {
         target: Variables
         function onLauncherModeChanged() {
             if (Variables.settingsOpen && Variables.launcherMode !== "settings") {
@@ -865,7 +879,10 @@ Rectangle {
             if (Variables.launcherOpen) {
                 if (Variables.settingsOpen) {
                     Variables.launcherMode = "settings";
+                } else if (Variables.launcherMode === "settings") {
+                    Variables.launcherMode = "apps";
                 }
+                root.searchMode = Variables.launcherMode;
                 root.needsInitialFocus = true;
                 searchInput.text = "";
                 resultsModel.clear();
@@ -877,6 +894,7 @@ Rectangle {
                 searchInput.text = "";
                 resultsModel.clear();
                 Variables.launcherMode = Variables.settingsOpen ? "settings" : "apps";
+                root.searchMode = Variables.launcherMode;
                 Variables.wallpaperPicker = false;
                 root.allEmojis = [];
                 root.allNerdIcons = [];
