@@ -45,7 +45,7 @@ Button {
     Timer {
         id: focusTimer
 
-        interval: Variables.animationDurationUI
+        interval: Variables.animationDurationUI / 3.5
         running: false
         repeat: false
         onTriggered: {

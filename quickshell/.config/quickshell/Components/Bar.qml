@@ -142,7 +142,7 @@ Scope {
 
         Timer {
             id: focusTimer
-            interval: Variables.animationDurationUI / 1.7
+            interval: Variables.animationDurationUI / 3.5
             running: false
             repeat: false
             triggeredOnStart: false

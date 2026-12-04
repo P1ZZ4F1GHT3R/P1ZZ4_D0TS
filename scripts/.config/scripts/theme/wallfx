@@ -27,11 +27,13 @@ reads them. Two kinds:
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime + opencv) and
 the birefnet-general-lite model; without them, every wallpaper gets contagion.
 """
+import gc
 import hashlib
 import heapq
 import json
 import os
 import random
+import subprocess
 import sys
 
 HOME = os.path.expanduser("~")
@@ -41,10 +43,11 @@ VENV_PY = os.path.join(VENV, "venv", "bin", "python")
 WALLS = os.path.join(HOME, "Pictures", "wallpapers")
 
 GW, GH = 240, 135
-POOL = 12           
-FIELD_MAX = 1280    
-SD_RANGE = 16.0     
-WIDE = 48.0         
+POOL = 12
+FIELD_MAX = 1280
+SD_RANGE = 16.0
+WIDE = 48.0
+
 
 def tr(es, en):
     """The rice's language layer, as in poke-theme."""
@@ -54,9 +57,11 @@ def tr(es, en):
     except (OSError, ValueError, AttributeError):
         return es
 
+
 def _reexec_in_venv():
     if sys.executable != VENV_PY and os.path.exists(VENV_PY):
         os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__), *sys.argv[1:]])
+
 
 # ───────────────────────────── contagion ─────────────────────────────
 
@@ -73,6 +78,7 @@ def _value_noise(rng, w, h, scale):
     bot = lat[iy + 1][:, ix] * (1 - fx) + lat[iy + 1][:, ix + 1] * fx
     return top * (1 - fy)[:, None] + bot * fy[:, None]
 
+
 def _blur(a, sigma):
     import numpy as np
     r = int(3 * sigma) + 1
@@ -84,6 +90,7 @@ def _blur(a, sigma):
     a = sum(k[i] * a[i:i + a.shape[0] - 2 * r, :] for i in range(2 * r + 1))
     return a
 
+
 def _rgb16(v, extra=None):
     import numpy as np
     q = np.clip(v * 65535.0 + 0.5, 0, 65535).astype(np.uint16)
@@ -94,8 +101,10 @@ def _rgb16(v, extra=None):
     rgb[..., 2] = q & 255
     return rgb
 
+
 _STEPS = [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
           (-1, -1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (1, 1, 1.4142)]
+
 
 def _arrival(cost, seeds, GW=GW, GH=GH):
     INF = float("inf")
@@ -121,6 +130,7 @@ def _arrival(cost, seeds, GW=GW, GH=GH):
                     heapq.heappush(heap, (cand, j))
     return arrival
 
+
 def _ranked(arrival, shape=(GH, GW)):
     import numpy as np
     a = np.array(arrival)
@@ -128,11 +138,13 @@ def _ranked(arrival, shape=(GH, GW)):
     rank[np.argsort(a, kind="stable")] = np.arange(a.size)
     return (rank / (a.size - 1) * 65535).astype(np.uint16).reshape(shape)
 
+
 def _noise3(rng):
-    k = GW / 160.0                       
+    k = GW / 160.0
     return (0.52 * _value_noise(rng, GW, GH, rng.uniform(18, 65) * k)
             + 0.30 * _value_noise(rng, GW, GH, rng.uniform(7, 20) * k)
             + 0.18 * _value_noise(rng, GW, GH, rng.uniform(2, 6) * k))
+
 
 def contagion_map(seed):
     import numpy as np
@@ -149,6 +161,7 @@ def contagion_map(seed):
         seeds.append((y * w + x, float(rng.uniform(0, (w * h) ** 0.5 * 0.12))))
     return _ranked(_arrival(cost, seeds, w, h), (h, w))
 
+
 def _write_pair(path, smooth, a):
     import numpy as np
     from PIL import Image
@@ -162,6 +175,7 @@ def _write_pair(path, smooth, a):
         Image.fromarray(arr, "RGB").save(tmp)
         os.replace(tmp, dest)
 
+
 def spread():
     d = os.path.join(CACHE, "spread")
     os.makedirs(d, exist_ok=True)
@@ -172,6 +186,7 @@ def spread():
         _write_pair(path, smooth, contagion_map(random.randrange(1 << 30)))
     return path, smooth
 
+
 def renew(path):
     import time
     time.sleep(4)
@@ -180,18 +195,43 @@ def renew(path):
     _write_pair(os.path.join(d, f"spread-{k}.png"), os.path.join(d, f"spread-{k}-smooth.png"),
                 contagion_map(random.randrange(1 << 30)))
 
+
 # ───────────────────────────── outline ─────────────────────────────
 
 def _key(img):
     st = os.stat(img)
     return hashlib.sha1(f"{os.path.realpath(img)}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()[:16]
 
+
+def _cached_status(img):
+    base = os.path.join(CACHE, "profile", _key(img))
+    meta_path = base + ".json"
+    if not os.path.exists(meta_path):
+        return "uncached"
+    try:
+        with open(meta_path) as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        return "uncached"
+    if not meta.get("ok"):
+        return "contagion"
+    if os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
+        return "profile"
+    return "uncached"
+
+
 _session = None
+_infer_count = 0
+
 
 def _cutout(im):
-    global _session
+    global _session, _infer_count
     os.environ.setdefault("U2NET_HOME", os.path.join(VENV, "models"))
     from rembg import new_session, remove
+    if _infer_count >= 8:
+        _session = None
+        _infer_count = 0
+        gc.collect()
     if _session is None:
         try:
             _session = new_session("birefnet-general-lite", providers=[
@@ -199,7 +239,9 @@ def _cutout(im):
                 "CPUExecutionProvider"])
         except Exception:
             _session = new_session("birefnet-general-lite", providers=["CPUExecutionProvider"])
+    _infer_count += 1
     return remove(im, session=_session, only_mask=True)
+
 
 def profile_gen(img, force=False):
     d = os.path.join(CACHE, "profile")
@@ -207,7 +249,8 @@ def profile_gen(img, force=False):
     base = os.path.join(d, _key(img))
     meta_path = base + ".json"
     if not force and os.path.exists(meta_path):
-        meta = json.load(open(meta_path))
+        with open(meta_path) as f:
+            meta = json.load(f)
         if not meta.get("ok"):
             return None
         if os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
@@ -220,96 +263,101 @@ def profile_gen(img, force=False):
         return None
 
     import fcntl
-    lock = open(base + ".lock", "w")
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    if not force and os.path.exists(meta_path):
-        meta = json.load(open(meta_path))
-        if not meta.get("ok"):
+    with open(base + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not force and os.path.exists(meta_path):
+            with open(meta_path) as f:
+                meta = json.load(f)
+            if not meta.get("ok"):
+                return None
+            if os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
+                return base + "-field.png", base + "-line.png"
+
+        with Image.open(img) as src_im:
+            im = src_im.convert("RGB")
+        im.thumbnail((FIELD_MAX, FIELD_MAX))
+        mask_path = base + "-mask.png"
+        if os.path.exists(mask_path):
+            with Image.open(mask_path) as src_mask:
+                mask = src_mask.convert("L")
+        else:
+            mask = _cutout(im).convert("L")
+            mask.save(mask_path)
+        m = np.asarray(mask.resize(im.size), np.float32) / 255.0
+        h, w = m.shape
+        b = (m > 0.5).astype(np.uint8)
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(b, connectivity=8)
+        keep = np.zeros(n, bool)
+        keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= 0.002 * w * h
+        b = keep[lab].astype(np.uint8)
+        cover = float(b.mean())
+        unsure = float(((m > 0.1) & (m < 0.9)).mean())
+        ok = 0.008 <= cover <= 0.72 and unsure <= 0.06
+        meta = {"img": img, "ok": ok, "cover": round(cover, 3), "unsure": round(unsure, 3), "w": w, "h": h}
+        if not ok:
+            with open(meta_path, "w") as f:
+                json.dump(meta, f)
             return None
-        if os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
-            return base + "-field.png", base + "-line.png"
 
-    im = Image.open(img).convert("RGB")
-    im.thumbnail((FIELD_MAX, FIELD_MAX))
-    mask_path = base + "-mask.png"
-    if os.path.exists(mask_path):
-        mask = Image.open(mask_path).convert("L")
-    else:
-        mask = _cutout(im).convert("L")
-        mask.save(mask_path)
-    m = np.asarray(mask.resize(im.size), np.float32) / 255.0
-    h, w = m.shape
-    b = (m > 0.5).astype(np.uint8)
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(b, connectivity=8)
-    keep = np.zeros(n, bool)
-    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= 0.002 * w * h
-    b = keep[lab].astype(np.uint8)
-    cover = float(b.mean())
-    unsure = float(((m > 0.1) & (m < 0.9)).mean())
-    ok = 0.008 <= cover <= 0.72 and unsure <= 0.06
-    meta = {"img": img, "ok": ok, "cover": round(cover, 3), "unsure": round(unsure, 3), "w": w, "h": h}
-    if not ok:
-        json.dump(meta, open(meta_path, "w"))
-        return None
+        din = cv2.distanceTransform(b, cv2.DIST_L2, 5)
+        dout = cv2.distanceTransform(1 - b, cv2.DIST_L2, 5)
+        sd = dout - din
 
-    din = cv2.distanceTransform(b, cv2.DIST_L2, 5)
-    dout = cv2.distanceTransform(1 - b, cv2.DIST_L2, 5)
-    sd = dout - din                                   
+        inner = np.clip(din / max(np.percentile(din[b > 0], 99), 1.0), 0, 1)
 
-    inner = np.clip(din / max(np.percentile(din[b > 0], 99), 1.0), 0, 1)
+        rng = np.random.default_rng(int(_key(img)[:8], 16))
+        noise = (0.6 * _value_noise(rng, w, h, w / 9.0) + 0.4 * _value_noise(rng, w, h, w / 28.0))
+        warped = dout * (0.75 + 0.5 * noise) + noise * 0.08 * max(w, h)
+        outside = b == 0
+        order = np.zeros((h, w), np.float32)
+        vals = warped[outside]
+        r = np.empty(vals.size)
+        r[np.argsort(vals, kind="stable")] = np.arange(vals.size)
+        order[outside] = r / max(vals.size - 1, 1)
 
-    rng = np.random.default_rng(int(_key(img)[:8], 16))
-    noise = (0.6 * _value_noise(rng, w, h, w / 9.0) + 0.4 * _value_noise(rng, w, h, w / 28.0))
-    warped = dout * (0.75 + 0.5 * noise) + noise * 0.08 * max(w, h)
-    outside = b == 0
-    order = np.zeros((h, w), np.float32)
-    vals = warped[outside]
-    r = np.empty(vals.size)
-    r[np.argsort(vals, kind="stable")] = np.arange(vals.size)
-    order[outside] = r / max(vals.size - 1, 1)
+        edge = np.zeros((h, w), np.uint8)
+        param_at = np.zeros((h, w), np.float32)
+        contours, _ = cv2.findContours(b, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+        for c in contours:
+            if len(c) < 40 or abs(cv2.contourArea(c)) < 0.0008 * w * h:
+                continue
+            c = c[:, 0, :]
+            seg = np.sqrt((np.diff(c, axis=0, append=c[:1]) ** 2).sum(1))
+            s = np.concatenate([[0], np.cumsum(seg)[:-1]])
+            L = s[-1] + seg[-1]
+            s = (s - s[np.argmin(c[:, 1])]) % L
+            p = np.minimum(s, L - s) / (L / 2)
+            p[(c[:, 0] <= 1) | (c[:, 0] >= w - 2) | (c[:, 1] <= 1) | (c[:, 1] >= h - 2)] = -1
+            edge[c[:, 1], c[:, 0]] = 1
+            param_at[c[:, 1], c[:, 0]] = p
+        line = np.zeros((h, w), np.uint8)
+        if edge.any():
+            _, labels = cv2.distanceTransformWithLabels(1 - edge, cv2.DIST_L2, 5,
+                                                        labelType=cv2.DIST_LABEL_PIXEL)
+            ys, xs = np.nonzero(edge)
+            table = np.concatenate([[0], param_at[ys, xs]])
+            near = np.abs(sd) < SD_RANGE
+            v = table[labels[near]]
+            line[near] = np.where(v < 0, 0, np.clip(v * 255, 1, 255)).astype(np.uint8)
 
-    edge = np.zeros((h, w), np.uint8)
-    param_at = np.zeros((h, w), np.float32)
-    contours, _ = cv2.findContours(b, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
-    for c in contours:
-        if len(c) < 40 or abs(cv2.contourArea(c)) < 0.0008 * w * h:
-            continue
-        c = c[:, 0, :]
-        seg = np.sqrt((np.diff(c, axis=0, append=c[:1]) ** 2).sum(1))
-        s = np.concatenate([[0], np.cumsum(seg)[:-1]])
-        L = s[-1] + seg[-1]
-        s = (s - s[np.argmin(c[:, 1])]) % L
-        p = np.minimum(s, L - s) / (L / 2)
-        p[(c[:, 0] <= 1) | (c[:, 0] >= w - 2) | (c[:, 1] <= 1) | (c[:, 1] >= h - 2)] = -1
-        edge[c[:, 1], c[:, 0]] = 1
-        param_at[c[:, 1], c[:, 0]] = p
-    line = np.zeros((h, w), np.uint8)
-    if edge.any():
-        _, labels = cv2.distanceTransformWithLabels(1 - edge, cv2.DIST_L2, 5,
-                                                    labelType=cv2.DIST_LABEL_PIXEL)
-        ys, xs = np.nonzero(edge)
-        table = np.concatenate([[0], param_at[ys, xs]])
-        near = np.abs(sd) < SD_RANGE
-        v = table[labels[near]]
-        line[near] = np.where(v < 0, 0, np.clip(v * 255, 1, 255)).astype(np.uint8)
-
-    rgb = np.zeros((h, w, 3), np.uint8)
-    rgb[..., 0] = np.clip(dout / WIDE * 255, 0, 255)
-    rgb[..., 1] = np.clip(inner * 255, 0, 255)
-    rgb[..., 2] = np.clip((sd + SD_RANGE) / (2 * SD_RANGE) * 255, 0, 255)
-    smooth_line = cv2.GaussianBlur(order.astype(np.float32), (0, 0), 4.0)
-    linea = _rgb16(smooth_line, extra=line)
-    for suffix, arr, mode in (("-field.png", rgb, "RGB"), ("-line.png", linea, "RGB")):
-        tmp = f"{base}{suffix}.{os.getpid()}.tmp.png"
-        Image.fromarray(arr, mode).save(tmp)
-        os.replace(tmp, base + suffix)
-    json.dump(meta, open(meta_path, "w"))
-    return base + "-field.png", base + "-line.png"
+        rgb = np.zeros((h, w, 3), np.uint8)
+        rgb[..., 0] = np.clip(dout / WIDE * 255, 0, 255)
+        rgb[..., 1] = np.clip(inner * 255, 0, 255)
+        rgb[..., 2] = np.clip((sd + SD_RANGE) / (2 * SD_RANGE) * 255, 0, 255)
+        smooth_line = cv2.GaussianBlur(order.astype(np.float32), (0, 0), 4.0)
+        linea = _rgb16(smooth_line, extra=line)
+        for suffix, arr, mode in (("-field.png", rgb, "RGB"), ("-line.png", linea, "RGB")):
+            tmp = f"{base}{suffix}.{os.getpid()}.tmp.png"
+            Image.fromarray(arr, mode).save(tmp)
+            os.replace(tmp, base + suffix)
+        with open(meta_path, "w") as f:
+            json.dump(meta, f)
+        return base + "-field.png", base + "-line.png"
 
 
 def contagion(img):
     path, smooth = spread()
-    if os.fork() == 0:                        
+    if os.fork() == 0:
         try:
             null = os.open(os.devnull, os.O_RDWR)
             for fd in (0, 1, 2):
@@ -329,43 +377,70 @@ def without_profile():
         return set()
 
 
+def _run_warm_item(path):
+    name = os.path.basename(path)
+    try:
+        r = profile_gen(path)
+        print(("profile  " if r else "contagion") + "  " + name, flush=True)
+    except Exception as e:
+        print(f"error     {name}: {e}", file=sys.stderr, flush=True)
+
+
 def warm(folder):
     import fcntl
     os.makedirs(CACHE, exist_ok=True)
-    lock = open(os.path.join(CACHE, ".warm.lock"), "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return
-    d = os.path.join(CACHE, "spread")
-    os.makedirs(d, exist_ok=True)
-    for k in range(POOL):
-        path, smooth = os.path.join(d, f"spread-{k}.png"), os.path.join(d, f"spread-{k}-smooth.png")
-        if not (os.path.exists(path) and os.path.exists(smooth)):
-            _write_pair(path, smooth, contagion_map(random.randrange(1 << 30)))
-    exts = (".jpg", ".jpeg", ".png", ".webp")
+    with open(os.path.join(CACHE, ".warm.lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+        d = os.path.join(CACHE, "spread")
+        os.makedirs(d, exist_ok=True)
+        for k in range(POOL):
+            path, smooth = os.path.join(d, f"spread-{k}.png"), os.path.join(d, f"spread-{k}-smooth.png")
+            if not (os.path.exists(path) and os.path.exists(smooth)):
+                _write_pair(path, smooth, contagion_map(random.randrange(1 << 30)))
+        exts = (".jpg", ".jpeg", ".png", ".webp")
 
-    def listing():
-        out = []
-        for name in sorted(os.listdir(folder)):
-            path = os.path.join(folder, name)
-            if name.lower().endswith(exts) and os.path.isfile(path):
-                st = os.stat(path)
-                out.append((name, st.st_size, int(st.st_mtime)))
-        return out
+        def listing():
+            out = []
+            for name in sorted(os.listdir(folder)):
+                path = os.path.join(folder, name)
+                if name.lower().endswith(exts) and os.path.isfile(path):
+                    st = os.stat(path)
+                    out.append((name, st.st_size, int(st.st_mtime)))
+            return out
 
-    seen = None
-    for _ in range(6):
-        now = listing()
-        if now == seen:
-            break
-        for name, _, _ in now:
-            try:
-                r = profile_gen(os.path.join(folder, name))
-                print(("profile  " if r else "contagion") + "  " + name, flush=True)
-            except Exception as e:                       
-                print(f"error     {name}: {e}", file=sys.stderr, flush=True)
-        seen = now
+        seen = None
+        for _ in range(6):
+            now = listing()
+            if now == seen:
+                break
+            uncached = []
+            for name, _, _ in now:
+                path = os.path.join(folder, name)
+                status = _cached_status(path)
+                if status != "uncached":
+                    print(f"{status:<9}  {name}", flush=True)
+                else:
+                    uncached.append(path)
+
+            # Process uncached wallpapers in isolated 8-image worker subprocesses
+            # so the OS reclaims ROCm/MIOpen VRAM completely between batches.
+            for i in range(0, len(uncached), 8):
+                batch = uncached[i:i + 8]
+                res = subprocess.run([VENV_PY, os.path.abspath(__file__), "_warm_batch", *batch])
+                if res.returncode != 0:
+                    for path in batch:
+                        if _cached_status(path) == "uncached":
+                            single = subprocess.run([VENV_PY, os.path.abspath(__file__), "_warm_batch", path])
+                            if single.returncode != 0:
+                                meta_path = os.path.join(CACHE, "profile", _key(path) + ".json")
+                                os.makedirs(os.path.dirname(meta_path), exist_ok=True)
+                                with open(meta_path, "w") as f:
+                                    json.dump({"img": path, "ok": False, "error": "rocm_crash"}, f)
+                                print(f"contagion  {os.path.basename(path)} (fallback)", flush=True)
+            seen = now
 
 
 def main(argv):
@@ -376,8 +451,12 @@ def main(argv):
     if cmd == "spread":
         print(*contagion(None))
         return 0
-    if cmd in ("profile", "warm"):
+    if cmd in ("profile", "warm", "_warm_batch"):
         _reexec_in_venv()
+    if cmd == "_warm_batch":
+        for p in rest:
+            _run_warm_item(p)
+        return 0
     if cmd == "profile":
         r = profile_gen(rest[0], force="--force" in rest)
         if not r:
@@ -394,7 +473,8 @@ def main(argv):
             return 0
         base = os.path.join(CACHE, "profile", _key(img))
         try:
-            meta = json.load(open(base + ".json"))
+            with open(base + ".json") as f:
+                meta = json.load(f)
         except (OSError, ValueError):
             meta = None
         r = None
@@ -404,7 +484,6 @@ def main(argv):
         elif os.path.exists(VENV_PY) and "--no-wait" not in rest:
             _reexec_in_venv()
             import signal
-            import subprocess
             import threading
             notice = threading.Timer(1.5, lambda: subprocess.run(
                 ["notify-send", "-t", "4000", "-a", tr("Wallpaper", "Wallpaper"),
@@ -416,7 +495,7 @@ def main(argv):
             def late(*_):
                 raise TimeoutError
             signal.signal(signal.SIGALRM, late)
-            signal.alarm(25)                      
+            signal.alarm(25)
             try:
                 r = profile_gen(img)
             except Exception:
@@ -431,7 +510,6 @@ def main(argv):
         return 0
     if cmd == "install":
         import shutil
-        import subprocess
         uv = shutil.which("uv")
         if not uv:
             print(tr("wallfx: uv is needed (sudo pacman -S uv)", "wallfx: uv is needed (sudo pacman -S uv)"), file=sys.stderr)
