@@ -22,10 +22,13 @@ reads them. Two kinds:
                                            IMG has no clear character
     wallfx warm [DIR]                      precomputes the outline maps of a folder
     wallfx choose NEW                      "profile <map> <line>" or "contagion <map> <smooth>"
-    wallfx install                         sets up the cut-out (venv + model, ~1 GB)
+    wallfx install                         sets up the cut-out (venv + model)
 
-The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime + opencv) and
-the birefnet-general-lite model; without them, every wallpaper gets contagion.
+You can optionally pass `--model <model_name>` to use a different rembg model 
+(the default is ben3).
+
+The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime + opencv); 
+without them, every wallpaper gets contagion.
 """
 import gc
 import hashlib
@@ -36,11 +39,21 @@ import random
 import subprocess
 import sys
 
+# Parse --model globally so child processes inherit it via environment variables
+if "--model" in sys.argv:
+    _idx = sys.argv.index("--model")
+    MODEL_NAME = sys.argv[_idx + 1]
+    os.environ["WALLFX_MODEL"] = MODEL_NAME
+    sys.argv.pop(_idx)
+    sys.argv.pop(_idx)
+else:
+    MODEL_NAME = os.environ.get("WALLFX_MODEL", "ben3")
+
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(HOME, ".cache", "wallfx")
 VENV = os.path.join(HOME, ".local", "share", "wallfx")
 VENV_PY = os.path.join(VENV, "venv", "bin", "python")
-WALLS = os.path.join(HOME, "Pictures", "wallpapers")
+WALLS = os.path.join(HOME, "Pictures", "Wallpapers")
 
 GW, GH = 240, 135
 POOL = 12
@@ -233,12 +246,7 @@ def _cutout(im):
         _infer_count = 0
         gc.collect()
     if _session is None:
-        try:
-            _session = new_session("birefnet-general-lite", providers=[
-                ("ROCMExecutionProvider", {"device_id": 0}),
-                "CPUExecutionProvider"])
-        except Exception:
-            _session = new_session("birefnet-general-lite", providers=["CPUExecutionProvider"])
+        _session = new_session(MODEL_NAME, providers=["CPUExecutionProvider"])
     _infer_count += 1
     return remove(im, session=_session, only_mask=True)
 
@@ -426,7 +434,7 @@ def warm(folder):
                     uncached.append(path)
 
             # Process uncached wallpapers in isolated 8-image worker subprocesses
-            # so the OS reclaims ROCm/MIOpen VRAM completely between batches.
+            # so the OS reclaims RAM completely between batches.
             for i in range(0, len(uncached), 8):
                 batch = uncached[i:i + 8]
                 res = subprocess.run([VENV_PY, os.path.abspath(__file__), "_warm_batch", *batch])
@@ -438,7 +446,7 @@ def warm(folder):
                                 meta_path = os.path.join(CACHE, "profile", _key(path) + ".json")
                                 os.makedirs(os.path.dirname(meta_path), exist_ok=True)
                                 with open(meta_path, "w") as f:
-                                    json.dump({"img": path, "ok": False, "error": "rocm_crash"}, f)
+                                    json.dump({"img": path, "ok": False, "error": "crash"}, f)
                                 print(f"contagion  {os.path.basename(path)} (fallback)", flush=True)
             seen = now
 
@@ -516,10 +524,10 @@ def main(argv):
             return 1
         os.makedirs(VENV, exist_ok=True)
         subprocess.run([uv, "venv", "-q", os.path.join(VENV, "venv")], check=True)
-        subprocess.run([uv, "pip", "install", "-q", "--python", VENV_PY, "rembg", "onnxruntime-rocm",
+        subprocess.run([uv, "pip", "install", "-q", "--python", VENV_PY, "rembg", "onnxruntime",
                         "opencv-python-headless", "numpy", "pillow"], check=True)
-        print(tr("done. `wallfx warm` cuts out your wallpapers (the first run downloads the model, ~210 MB)",
-                 "done. `wallfx warm` cuts out your wallpapers (the first run downloads the model, ~210 MB)"))
+        print(tr(f"done. `wallfx warm` cuts out your wallpapers (the first run downloads the model, size varies)",
+                 f"done. `wallfx warm` cuts out your wallpapers (the first run downloads the model, size varies)"))
         return 0
     print(tr(f"wallfx: unknown command '{cmd}'", f"wallfx: unknown command '{cmd}'"), file=sys.stderr)
     return 2

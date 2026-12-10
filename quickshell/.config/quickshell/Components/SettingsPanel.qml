@@ -167,6 +167,10 @@ Item {
         { key: "breakTime", label: "Pomodoro break", description: "Break time before the next focus session begins.", type: "slider", min: 1, max: 60, factor: 60, suffix: " min" },
     ]
 
+    property var wellbeingSettings: [
+        { type: "wellbeing", fillHeight: true }
+    ]
+
     property var connectivitySettings: [
         { type: "connectivity", fillHeight: true }
     ]
@@ -197,6 +201,7 @@ Item {
         { name: "Media", icon: "󰎇", subtitle: "Playback & notifications", settings: mediaSettings },
         { name: "Connectivity", icon: "󰖩", subtitle: "Wi-Fi & Bluetooth", settings: connectivitySettings },
         { name: "System", icon: "󰍹", subtitle: "Idle & updates", settings: systemSettings },
+        { name: "Wellbeing", icon: "󰔟", subtitle: "Screen time & limits", settings: wellbeingSettings },
         { name: "Appearance", icon: "", subtitle: "Palette & surfaces", settings: appearanceSettings },
         { name: "Lockscreen", icon: "󰌾", subtitle: "Animation details", settings: lockscreenSettings },
         { name: "Activation", icon: "", subtitle: "Activate your copy of Linux here", settings: activationSettings },

@@ -322,14 +322,14 @@ Scope {
 
                         Behavior on implicitWidth {
                             NumberAnimation {
-                                duration: (Variables.lockScreen && !wait) ? Variables.activeDurationUI * 0.64: Variables.activeDurationUI
+                                duration: (Variables.lockScreen && !wait) ? Variables.activeDurationUI * 0.8: Variables.activeDurationUI
                                 easing.type: Variables.activeAnimationUI
                             }
                         }
 
                         Behavior on implicitHeight {
                             NumberAnimation {
-                                duration: (Variables.lockScreen && !wait) ? Variables.activeDurationUI : Variables.activeDurationUI * 0.64
+                                duration: (Variables.lockScreen && !wait) ? Variables.activeDurationUI : Variables.activeDurationUI * 0.8
                                 easing.type: Variables.activeAnimationUI
                             }
                         }

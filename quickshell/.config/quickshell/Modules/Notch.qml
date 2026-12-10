@@ -14,6 +14,16 @@ Rectangle {
     id: notchRoot
 
     readonly property bool effectivelyHidden: Variables.notchHidden && !Variables.settingsOpen
+    readonly property bool isExpanded: !effectivelyHidden && (
+        Variables.expandedState
+        || Variables.settingsOpen
+        || Variables.powerMenu
+        || Variables.toolBar
+        || Variables.notifWidget
+        || Variables.screenTimeOpen
+        || Variables.volumeOSD
+        || Variables.brightnessOSD
+    )
     readonly property real availableHeaderWidth: (Variables.monitor && Variables.monitor.width > 0
         ? Variables.monitor.width
         : Variables.referenceScreenWidth) - (Variables.frameBorderWidth * 4)
@@ -45,22 +55,22 @@ Rectangle {
                 return p;
             }
         }
-        return null; 
+        return null;
     }
 
     Process {
         id: recChecker
 
         command: [
-            "/bin/bash", 
-            "-c", 
+            "/bin/bash",
+            "-c",
             "pgrep -x wf-recorder >/dev/null || " +
             "pgrep -x wl-screenrec >/dev/null || " +
             "pgrep -x gpu-screen-recorder >/dev/null || " +
             "pw-cli list-objects Node 2>/dev/null | grep -E 'media.class = \"Video/Source\"|media.role = \"Screen\"' >/dev/null " +
             "&& echo 1 || echo 0"
         ]
-        
+
         stdout: StdioCollector {
             onStreamFinished: {
                 let status = this.text.trim()
@@ -70,7 +80,11 @@ Rectangle {
     }
 
     Behavior on scale {
-        NumberAnimation { duration: Variables.activeDurationUI * 0.64; easing.type: Variables.activeAnimationUI }
+        NumberAnimation {
+            duration: Variables.activeDurationUI * 0.55
+            easing.type: Variables.activeAnimationUI
+            easing.overshoot: 1.15
+        }
     }
 
     IpcHandler {
@@ -109,6 +123,15 @@ Rectangle {
         }
     }
 
+    IpcHandler {
+        target: "screentime"
+        enabled: notchRoot.enablePowerMenuIpc
+
+        function toggle(): void { Variables.toggleScreenTime(); }
+        function open(): void { Variables.openScreenTime(); }
+        function close(): void { Variables.closeScreenTime(); }
+    }
+
     onActivePlayerChanged: {
         if (Variables.lockScreen && Variables.lockScreenMpris && !Variables.pomodoroClock) {
             if (notchRoot.activePlayer !== null) {
@@ -123,7 +146,7 @@ Rectangle {
 
     Connections {
         target: Variables
-        
+
         function onLockScreenChanged() {
             lockTransitionTimer.stop();
             if (Variables.lockScreen) {
@@ -140,7 +163,7 @@ Rectangle {
                 lockTransitionTimer.start();
             }
             else {
-                Variables.expandedState = false; 
+                Variables.expandedState = false;
                 Variables.notchHidden = true;
                 hovertimer.stop();
 
@@ -164,9 +187,9 @@ Rectangle {
 
     Shape {
         id: leftConcave
-        
+
         readonly property real cornerSize: Math.max(0, Math.min(Variables.radius, Math.min(parent.width, parent.height))) / notchRoot.scale
-        
+
         visible: cornerSize > 0
 
         width: cornerSize
@@ -195,9 +218,9 @@ Rectangle {
         id: rightConcave
 
         readonly property real cornerSize: Math.max(0, Math.min(Variables.radius, Math.min(parent.width, parent.height))) / notchRoot.scale
-        
+
         visible: cornerSize > 0
-        
+
         width: cornerSize
         height: cornerSize
         anchors.top: parent.top
@@ -222,17 +245,21 @@ Rectangle {
 
     Behavior on implicitWidth {
         NumberAnimation {
-            duration: (Variables.expandedState || Variables.settingsOpen || Variables.activeAnimationUI === Variables.bouncingAnimationUI)
-                ? Variables.activeDurationUI : Variables.activeDurationUI * 0.64
+            duration: notchRoot.isExpanded
+                ? Variables.activeDurationUI
+                : Variables.activeDurationUI * 0.8
             easing.type: Variables.activeAnimationUI
+            easing.overshoot: notchRoot.isExpanded ? 1.15 : 0.85
         }
     }
 
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: (Variables.expandedState || Variables.activeAnimationUI === Variables.bouncingAnimationUI)
-                ? Variables.activeDurationUI * 0.64 : Variables.activeDurationUI
+            duration: notchRoot.isExpanded
+                ? Variables.activeDurationUI * 0.8
+                : Variables.activeDurationUI
             easing.type: Variables.activeAnimationUI
+            easing.overshoot: notchRoot.isExpanded ? 1.15 : 0.85
         }
     }
 
@@ -241,25 +268,25 @@ Rectangle {
 
         anchors.fill: parent
         hoverEnabled: true
-        enabled: !Variables.settingsOpen
+        enabled: !Variables.settingsOpen && !Variables.screenTimeOpen
 
         onClicked: {
-            if (Variables.lockScreen || Variables.settingsOpen) return;
+            if (Variables.lockScreen || Variables.settingsOpen || Variables.screenTimeOpen) return;
             Variables.clickEnabled && !Variables.expandedState && !Variables.powerMenu && !Variables.toolBar && !Variables.notifWidget ? Variables.expandedState = true : Variables.expandedState = false
         }
         onEntered: {
-            if (Variables.lockScreen || Variables.settingsOpen) return;
+            if (Variables.lockScreen || Variables.settingsOpen || Variables.screenTimeOpen) return;
             Variables.hoverEnabled && !Variables.powerMenu && !Variables.toolBar && !Variables.notifWidget ? hovertimer.start() : null
         }
         onExited: {
-            if (Variables.lockScreen || Variables.settingsOpen) return;
+            if (Variables.lockScreen || Variables.settingsOpen || Variables.screenTimeOpen) return;
             Variables.hoverEnabled ? (Variables.expandedState = false, hovertimer.stop()) : null
         }
     }
 
     Timer {
         id: lockTransitionTimer
-        
+
         interval: 250
         repeat: false
         property bool isLocking: false
@@ -321,14 +348,14 @@ Rectangle {
 
     Rectangle {
         id: clipContainer
-        
+
         color: "transparent"
         radius: Variables.radius
         clip: true
         anchors {
             fill: parent
         }
-        
+
         RowLayout {
             id: notch
 
@@ -342,7 +369,7 @@ Rectangle {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: Variables.fadeAnimation * 0.65
+                    duration: Variables.fadeAnimation
                     easing.type: Easing.OutCubic
                 }
             }
@@ -352,9 +379,17 @@ Rectangle {
 
                 Layout.preferredWidth: item ? item.implicitWidth : 0
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                opacity: active ? 1.0 : 0.0
                 visible: active && (Variables.enableMusicIcon || Variables.expandedState)
-                active: !Variables.settingsOpen && !Variables.powerMenu && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
-                
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && !Variables.powerMenu && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
                 sourceComponent: Component {
                     MprisWidget {
                         activePlayer: notchRoot.activePlayer
@@ -366,8 +401,17 @@ Rectangle {
                 id: clockWidgetLoader
 
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && !(notchRoot.activePlayer !== null && Variables.expandedState) && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && !(notchRoot.activePlayer !== null && Variables.expandedState) && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
                 sourceComponent: Component {
                     ClockWidget {
                         activePlayer: notchRoot.activePlayer
@@ -379,8 +423,17 @@ Rectangle {
                 id: notificationWidgetLoader
 
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && Variables.notifWidget && !Variables.powerMenu  && !Variables.notchHidden && !Variables.toolBar && !Variables.lockScreen
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.notifWidget && !Variables.powerMenu && !Variables.notchHidden && !Variables.toolBar && !Variables.lockScreen
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
                 sourceComponent: Component {
                     NotificationWidget {
                         daemon: notchRoot.notifServer
@@ -390,29 +443,70 @@ Rectangle {
 
             Loader {
                 id: powerMenuLoader
-                active: !Variables.settingsOpen && Variables.powerMenu && !Variables.notchHidden
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.powerMenu && !Variables.notchHidden
+                opacity: active ? 1.0 : 0.0
                 visible: active
                 source: "../Widgets/PowerMenuWidget.qml"
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 focus: true
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
 
             Loader {
                 id: captureMenuLoader
-                active: !Variables.settingsOpen && Variables.toolBar && !Variables.notchHidden
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.toolBar && !Variables.notchHidden
+                opacity: active ? 1.0 : 0.0
                 visible: active
-                source: "ToolBar.qml" 
+                source: "ToolBar.qml"
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 focus: true
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
+
+            Loader {
+                id: screenTimePopupLoader
+                active: !Variables.settingsOpen && Variables.screenTimeOpen && !Variables.notchHidden
+                opacity: active ? 1.0 : 0.0
+                visible: active
+                source: "../Widgets/ScreenTimePopup.qml"
+                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                focus: true
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
 
             Loader {
                 id: visualizerWidgetLoader
 
                 Layout.alignment: Qt.AlignVCenter
-                
+                opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && Variables.enableVisualizer && !Variables.powerMenu && !Variables.expandedState && !Variables.lockScreen && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD  && !Variables.notchHidden && !Variables.toolBar
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.enableVisualizer && !Variables.powerMenu && !Variables.expandedState && !Variables.lockScreen && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
                 sourceComponent: Component {
                     VisualizerWidget {
                         activePlayer: notchRoot.activePlayer
@@ -427,10 +521,13 @@ Rectangle {
                 z: 10
 
                 opacity: Variables.volumeOSD ? 1.0 : 0.0
-                visible: !Variables.settingsOpen && Variables.volumeOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+                visible: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.volumeOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
-                    NumberAnimation { duration: Variables.fadeAnimation }
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
                 }
             }
 
@@ -441,10 +538,13 @@ Rectangle {
                 z: 10
 
                 opacity: Variables.brightnessOSD ? 1.0 : 0.0
-                visible: !Variables.settingsOpen && Variables.brightnessOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.notchHidden && !Variables.toolBar
+                visible: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.brightnessOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
-                    NumberAnimation { duration: Variables.fadeAnimation }
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
                 }
             }
 
@@ -452,8 +552,16 @@ Rectangle {
                 id: recordingIndicatorLoader
 
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && Variables.isRecording && !Variables.powerMenu && !Variables.notifWidget && !Variables.expandedState && !Variables.toolBar
+                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.isRecording && !Variables.powerMenu && !Variables.notifWidget && !Variables.expandedState && !Variables.toolBar
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Variables.fadeAnimation
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 sourceComponent: Component {
                     RecordingIndicator{}

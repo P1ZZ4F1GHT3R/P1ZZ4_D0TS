@@ -349,10 +349,16 @@ Item {
                             ? ListView.view.height - (Variables.settingsListMargin * 2)
                             : (settingCard.modelData.height || Variables.settingsCardHeight)
                     radius: Variables.settingsCardRadius
-                    color: cardMouse.containsMouse ? Variables.iconColor : Variables.backgroundColorUI
-                    border.color: (cardMouse.containsMouse || settingCard.isSearchHighlighted)
-                        ? Variables.buttonColor : Variables.borderColor
-                    border.width: settingCard.isSearchHighlighted ? Variables.borderWidth * 1.5 : Variables.borderWidth
+                    color: settingCard.modelData.type === "wellbeing"
+                        ? Variables.uiColor
+                        : (cardMouse.containsMouse ? Variables.iconColor : Variables.backgroundColorUI)
+                    border.color: settingCard.modelData.type === "wellbeing"
+                        ? "transparent"
+                        : ((cardMouse.containsMouse || settingCard.isSearchHighlighted)
+                            ? Variables.buttonColor : Variables.borderColor)
+                    border.width: settingCard.modelData.type === "wellbeing"
+                        ? 0
+                        : (settingCard.isSearchHighlighted ? Variables.borderWidth * 1.5 : Variables.borderWidth)
 
                     Behavior on color { ColorAnimation { duration: 140 } }
                     Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -457,12 +463,18 @@ Item {
                         visible: settingCard.modelData.type === "activation"
                     }
 
+                    SettingsWellbeing {
+                        anchors.fill: parent
+                        visible: settingCard.modelData.type === "wellbeing"
+                    }
+
                     Rectangle {
                         id: resetButton
                         visible: settingCard.modelData.type !== "presetManager"
                             && settingCard.modelData.type !== "profilePicture"
                             && settingCard.modelData.type !== "connectivity"
                             && settingCard.modelData.type !== "activation"
+                            && settingCard.modelData.type !== "wellbeing"
                         anchors.right: parent.right
                         anchors.rightMargin: Variables.spacing
                         anchors.verticalCenter: parent.verticalCenter

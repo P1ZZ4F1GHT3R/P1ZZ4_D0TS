@@ -16,6 +16,7 @@ Scope {
     id: root
     
     property bool focused
+    readonly property var screenTimeService: ScreenTimeService
 
     NotificationDaemon {
         id: notifDaemon
@@ -65,8 +66,12 @@ Scope {
         onScreenChanged: Variables.monitor = screen
 
         HyprlandFocusGrab {
-            active: Variables.powerMenu || Variables.wallpaperPicker || Variables.toolBar || Variables.launcherOpen || Variables.settingsOpen
-            windows: [ unifiedPanel ] 
+            active: Variables.powerMenu || Variables.wallpaperPicker || Variables.toolBar || Variables.launcherOpen || Variables.settingsOpen || Variables.screenTimeOpen
+            windows: [ unifiedPanel ]
+            onCleared: {
+                if (Variables.screenTimeOpen)
+                    Variables.closeScreenTime();
+            }
         }
 
         anchors {
@@ -78,7 +83,7 @@ Scope {
 
         color: "transparent"
         WlrLayershell.layer: Variables.wallpaperPicker ? WlrLayer.Overlay : WlrLayer.Top
-        WlrLayershell.keyboardFocus: (Variables.launcherOpen || Variables.settingsOpen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: (Variables.launcherOpen || Variables.settingsOpen || Variables.screenTimeOpen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore 
 
         mask: Region {
@@ -124,6 +129,11 @@ Scope {
             }
 
             function toggleMode(mode: string): void {
+                if (mode === "screentime") {
+                    Variables.toggleScreenTime();
+                    return;
+                }
+
                 if (Variables.settingsOpen) {
                     Variables.launcherMode = "settings";
                     Variables.launcherOpen = !Variables.launcherOpen;
@@ -322,6 +332,10 @@ Scope {
                 id: right
                 anchors { right: parent.right; top: parent.top }
 
+                Loader {
+                    active: !Variables.systemHidden && !Variables.lockScreen
+                    source: "../Modules/ScreenTimePill.qml"
+                }
                 Loader {
                     active: !Variables.systemHidden && !Variables.lockScreen
                     source: "../Modules/PowerProfiles.qml"

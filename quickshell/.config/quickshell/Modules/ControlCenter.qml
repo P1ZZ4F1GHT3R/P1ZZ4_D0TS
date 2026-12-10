@@ -12,8 +12,7 @@ import Quickshell.Widgets
 import "../Widgets"
 import "../"
 
-
-Rectangle { 
+Rectangle {
     id: controlCenter
     anchors {
         right: parent.right
@@ -25,12 +24,12 @@ Rectangle {
     color: Variables.uiColor
     topLeftRadius: Variables.radius
     bottomLeftRadius: Variables.radius
-    
+
     property var notifServer
 
     Shape {
         id: bottomRightConcave
-        
+
         anchors.top: parent.bottom
         anchors.right: parent.right
         anchors.rightMargin: Variables.controlCenter ? Variables.frameBorderWidth : 0
@@ -56,7 +55,7 @@ Rectangle {
             PathLine { x: bottomRightConcave.cornerSize; y: 0 }
         }
     }
-    
+
     Shape {
         id: topRightConcave
 
@@ -88,20 +87,22 @@ Rectangle {
 
     Behavior on width {
         NumberAnimation {
-            duration: Variables.controlCenter ? Variables.activeDurationUI : Variables.activeDurationUI * 0.64
+            duration: Variables.controlCenter
+                ? Variables.activeDurationUI
+                : Variables.activeDurationUI * 0.8
             easing.type: Variables.activeAnimationUI
+            easing.overshoot: Variables.controlCenter ? 1.15 : 0.85
         }
     }
 
     Behavior on height {
         NumberAnimation {
-            duration: Variables.controlCenter ? Variables.activeDurationUI * 0.64 : Variables.activeDurationUI
+            duration: Variables.controlCenter
+                ? Variables.activeDurationUI * 0.8
+                : Variables.activeDurationUI
             easing.type: Variables.activeAnimationUI
+            easing.overshoot: Variables.controlCenter ? 1.15 : 0.85
         }
-    }
-
-    Behavior on color {
-        ColorAnimation { duration: Variables.fadeAnimation }
     }
 
     MouseArea {
@@ -140,10 +141,9 @@ Rectangle {
         onTriggered: if (!Variables.settingsOpen) Variables.controlCenter = true
     }
 
-
     Rectangle {
         id: clipContainer
-        
+
         color: "transparent"
         radius: Variables.radius
         clip: true
@@ -152,7 +152,7 @@ Rectangle {
         }
         ColumnLayout {
             id: controlLayout
-            
+
             anchors {
                 top: parent.top
                 left: parent.left
@@ -164,7 +164,10 @@ Rectangle {
             opacity: Variables.controlCenter ? 1.0 : 0.0
 
             Behavior on opacity {
-                NumberAnimation { duration: Variables.fadeAnimation }
+                NumberAnimation {
+                    duration: Variables.fadeAnimation
+                    easing.type: Easing.OutCubic
+                }
             }
 
             User {
@@ -187,9 +190,14 @@ Rectangle {
                 Brightness {}
             }
 
+            ScreenTimeCard {
+                Layout.leftMargin: Variables.topMargin * 4
+                Layout.rightMargin: Variables.topMargin * 4
+            }
+
             Rectangle {
                 id: buttonrowBackground
-            
+
                 implicitWidth: Math.max(Variables.controlCenterButtonWidth,
                     buttonRow.implicitWidth + Variables.frameBorderWidth)
                 implicitHeight: Math.max(Variables.controlCenterButtonHeight + Variables.topMargin * 2,
@@ -216,7 +224,7 @@ Rectangle {
                     FocusModeToggle {}
 
                     ActivateLinuxToggle {}
-                    
+
                     WifiToggle {}
 
                     BluetoothToggle {}
@@ -227,8 +235,8 @@ Rectangle {
                 Layout.leftMargin: Variables.topMargin * 4
                 Layout.rightMargin: Variables.topMargin * 4
                 Layout.bottomMargin: Variables.topMargin * 4
-                
-                daemon: controlCenter.notifServer 
+
+                daemon: controlCenter.notifServer
             }
         }
     }

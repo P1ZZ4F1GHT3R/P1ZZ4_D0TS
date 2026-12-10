@@ -17,20 +17,20 @@ Rectangle {
         property string usageJson: "{}"
     }
 
-    ListModel { 
-        id: resultsModel 
+    ListModel {
+        id: resultsModel
         dynamicRoles: true
     }
 
     readonly property real itemHeight: Variables.fontSize * 2.5
     readonly property real gridItemSize: Variables.fontSize * 3
-    readonly property real baseHeight: searchMode === "wallpaper" 
-        ? Variables.borderWidth * 4 + Variables.spacing * 2 
+    readonly property real baseHeight: searchMode === "wallpaper"
+        ? Variables.borderWidth * 4 + Variables.spacing * 2
         : Variables.launcherSearchHeight + Variables.borderWidth * 4 + Variables.spacing * 2
     readonly property bool isGridMode: searchMode === "emoji" || searchMode === "nerdfont"
     readonly property int gridColumns: Math.max(1, Math.floor((root.width - Variables.spacing * 2) / gridItemSize))
-    readonly property real calculatedListHeight: isGridMode 
-        ? Math.ceil(resultsModel.count / gridColumns) * gridItemSize 
+    readonly property real calculatedListHeight: isGridMode
+        ? Math.ceil(resultsModel.count / gridColumns) * gridItemSize
         : resultsModel.count * itemHeight
     readonly property real maxListHeight: Variables.launcherExpandedHeight - baseHeight
     readonly property bool searchFocused: searchInput.hasFocus
@@ -51,27 +51,33 @@ Rectangle {
 
     implicitWidth: Variables.launcherOpen ? ((Variables.wallpaperPicker || searchMode === "wallpaper") ? Variables.wallpaperPickerWidth : Variables.launcherWidth) : Variables.launcherWidth / 3
     implicitHeight: Variables.launcherOpen ? (
-        searchMode === "wallpaper" ? baseHeight + Variables.wallpaperPickerHeight : 
+        searchMode === "wallpaper" ? baseHeight + Variables.wallpaperPickerHeight :
         (searchInput.text.trim().length > 0 || (searchMode !== "apps" && searchMode !== "settings")
             ? baseHeight + Math.min(calculatedListHeight, maxListHeight)
             : baseHeight)
-    ) : 0 
-    
+    ) : 0
+
     color: Variables.uiColor
     topLeftRadius: Variables.radius
     topRightRadius: Variables.radius
 
     Behavior on implicitWidth {
         NumberAnimation {
-            duration: Variables.launcherOpen ? Variables.activeDurationUI * 0.55 : Variables.activeDurationUI * 0.45
-            easing.type: Easing.OutCubic
+            duration: Variables.launcherOpen
+                ? Variables.activeDurationUI * 0.8
+                : Variables.activeDurationUI
+            easing.type: Variables.activeAnimationUI
+            easing.overshoot: Variables.launcherOpen ? 1.15 : 0.85
         }
     }
 
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: Variables.launcherOpen ? Variables.activeDurationUI * 0.55 : Variables.activeDurationUI * 0.45
-            easing.type: Easing.OutCubic
+            duration: Variables.launcherOpen
+                ? Variables.activeDurationUI
+                : Variables.activeDurationUI * 0.8
+            easing.type: Variables.activeAnimationUI
+            easing.overshoot: Variables.launcherOpen ? 1.15 : 0.85
         }
     }
 
@@ -293,7 +299,7 @@ Rectangle {
 
     Timer {
         id: fileSearchTimer
-        interval: 150 
+        interval: 150
         onTriggered: {
             if (searchInput.text.trim().length > 0) {
                 let safeQuery = searchInput.text.trim().replace(/'/g, "");
@@ -363,6 +369,14 @@ Rectangle {
         ColumnLayout {
             anchors.fill: parent
             spacing: Variables.spacing
+            opacity: Variables.launcherOpen ? 1.0 : 0.0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Variables.fadeAnimation
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             AnimatedInput {
                 id: searchInput
@@ -432,7 +446,7 @@ Rectangle {
                     if (root.isGridMode) resultsGrid.moveCurrentIndexUp();
                     else resultsList.decrementCurrentIndex();
                 }
-                
+
                 inputItem.Keys.onReturnPressed: {
                     if (resultsModel.count > 0) {
                         let activeIdx = root.isGridMode ? resultsGrid.currentIndex : resultsList.currentIndex;
@@ -453,7 +467,7 @@ Rectangle {
                 delegate: Item {
                     width: resultsList.width
                     height: root.itemHeight
-                    
+
                     Rectangle {
                         anchors.fill: parent
                         color: index === resultsList.currentIndex ? Variables.lockscreenColor : "transparent"
@@ -581,14 +595,15 @@ Rectangle {
     }
 
     function filterResults(query) {
-        if (root.searchMode === "files") return; 
-        
+        if (root.searchMode === "files") return;
+
         resultsModel.clear()
         let lowerQuery = query.toLowerCase()
         let scoredItems = []
 
         const virtualModes = [
             { name: "Settings Search", command: "settings", trigger: "settings", icon: "preferences-system", type: "mode" },
+            { name: "Screen Time", command: "screentime", trigger: "screentime", icon: "preferences-system-time", type: "mode" },
             { name: "Clipboard History", command: "clipboard", trigger: "clipboard", icon: "edit-paste", type: "mode" },
             { name: "File Search", command: "files", trigger: "files", icon: "system-file-manager", type: "mode" },
             { name: "Emoji Picker", command: "emoji", trigger: "emoji", icon: "face-smile", type: "mode" },
@@ -640,7 +655,7 @@ Rectangle {
                 for (let i = 0; i < allApps.length; i++) {
                     let entry = allApps[i];
                     if (!entry || entry.noDisplay) continue;
-                    
+
                     let lowerName = (entry.name || "").toLowerCase();
                     let lowerGeneric = (entry.genericName || "").toLowerCase();
                     let score = 0;
@@ -670,11 +685,11 @@ Rectangle {
 
                     if (score > 0) {
                         let usageCount = usageCache[entry.id] || 0;
-                        score += Math.min(usageCount * 15, 200); 
+                        score += Math.min(usageCount * 15, 200);
 
                         scoredItems.push({
                             title: entry.name || "",
-                            data: entry.id, 
+                            data: entry.id,
                             extra: entry.id,
                             icon: entry.icon || "dialog-question",
                             glyph: "",
@@ -692,9 +707,9 @@ Rectangle {
             for (let i = 0; i < allClipboard.length; i++) {
                 let text = allClipboard[i].text;
                 let lowerText = text.toLowerCase();
-                
+
                 if (query.length === 0 || lowerText.includes(lowerQuery)) {
-                    let score = query.length === 0 ? (allClipboard.length - i) : 0; 
+                    let score = query.length === 0 ? (allClipboard.length - i) : 0;
                     if (query.length > 0) {
                         if (lowerText === lowerQuery) score = 100;
                         else if (lowerText.startsWith(lowerQuery)) score = 50;
@@ -804,6 +819,12 @@ Rectangle {
     function executeResult(type, data, extra) {
         if (type === "mode") {
             if (Variables.settingsOpen) return;
+            if (data === "screentime") {
+                searchInput.text = "";
+                resultsModel.clear();
+                Variables.openScreenTime();
+                return;
+            }
             Variables.launcherMode = data;
             searchInput.text = "";
             resultsModel.clear();
@@ -815,7 +836,7 @@ Rectangle {
                 Variables.wallpaperPicker = true;
                 Variables.wallpaperPreview = true;
             }
-            return; 
+            return;
         } else if (type === "setting") {
             const catIdx = parseInt(data) || 0;
             Variables.launcherOpen = false;
@@ -847,7 +868,7 @@ Rectangle {
         } else if (type === "emoji" || type === "nerdfont" || type === "calc") {
             actionProcess.command = ["/bin/bash", "-c", "printf \"%s\" '" + data + "' | wl-copy"];
         }
-        
+
         actionProcess.running = true;
         Variables.launcherOpen = false;
         Variables.wallpaperPicker = false;

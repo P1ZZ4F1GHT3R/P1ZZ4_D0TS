@@ -71,7 +71,7 @@ QtObject {
     readonly property int lockscreenClockOffset: scaled(-100)
     readonly property int notificationActionMargin: scaled(8)
     readonly property int animationTypeUI: Easing.OutBack
-    readonly property int animationDurationUI: 700
+    readonly property int animationDurationUI: 600
     readonly property int barRadius: scaled(4)
     readonly property int fadeAnimation: 300
     readonly property int bouncingAnimationUI: Easing.OutElastic
@@ -81,6 +81,8 @@ QtObject {
     readonly property int launcherWidth: scaled(666)
     readonly property int launcherSearchHeight: scaled(64)
     readonly property int launcherExpandedHeight: scaled(400)
+    readonly property int screenTimePopupWidth: scaled(880)
+    readonly property int screenTimePopupHeight: scaled(560)
     readonly property var shadowBlur: 1.0
 
     // Settings Mode layout & transition tokens
@@ -195,6 +197,12 @@ QtObject {
         compactVisualizerSize: 5,
         enableVisualizer: true,
         enableMusicIcon: true,
+        screenTimeEnabled: true,
+        screenTimeBarIndicator: true,
+        screenTimeNotifyOnLimit: true,
+        screenTimeDailyLimit: 0,
+        screenTimeAppLimitsJson: "{}",
+        screenTimeExcludedAppsJson: "[]",
     })
 
     property bool hoverEnabled: settingDefaults.hoverEnabled
@@ -208,6 +216,12 @@ QtObject {
     property bool notchClockSec: settingDefaults.notchClockSec
     property bool enableVisualizer: settingDefaults.enableVisualizer
     property bool enableMusicIcon: settingDefaults.enableMusicIcon
+    property bool screenTimeEnabled: settingDefaults.screenTimeEnabled
+    property bool screenTimeBarIndicator: settingDefaults.screenTimeBarIndicator
+    property bool screenTimeNotifyOnLimit: settingDefaults.screenTimeNotifyOnLimit
+    property int screenTimeDailyLimit: settingDefaults.screenTimeDailyLimit
+    property string screenTimeAppLimitsJson: settingDefaults.screenTimeAppLimitsJson
+    property string screenTimeExcludedAppsJson: settingDefaults.screenTimeExcludedAppsJson
 
     property int idleLockTime: settingDefaults.idleLockTime
     property int idleSleepTime: settingDefaults.idleSleepTime
@@ -398,6 +412,7 @@ QtObject {
         toolBar = false;
         notifWidget = false;
         expandedState = false;
+        screenTimeOpen = false;
         volumeOSD = false;
         brightnessOSD = false;
         osdPreExpanded = false;
@@ -442,6 +457,39 @@ QtObject {
             closeSettings();
         else
             openSettings(true);
+    }
+
+    property bool screenTimeOpen: false
+
+    function openScreenTime() {
+        if (lockScreen)
+            return;
+
+        if (settingsOpen)
+            closeSettings();
+        controlCenter = false;
+        wallpaperPicker = false;
+        wallpaperPreview = false;
+        launcherOpen = false;
+        powerMenu = false;
+        toolBar = false;
+        notifWidget = false;
+        expandedState = false;
+        volumeOSD = false;
+        brightnessOSD = false;
+        osdPreExpanded = false;
+        screenTimeOpen = true;
+    }
+
+    function closeScreenTime() {
+        screenTimeOpen = false;
+    }
+
+    function toggleScreenTime() {
+        if (screenTimeOpen)
+            closeScreenTime();
+        else
+            openScreenTime();
     }
 
     property string currentProfile: "balanced"
@@ -489,33 +537,50 @@ QtObject {
     }
 
     onLockScreenChanged: {
-        if (lockScreen)
+        if (lockScreen) {
             closeSettings();
+            screenTimeOpen = false;
+        }
     }
 
     onWallpaperPickerChanged: {
-        if (wallpaperPicker && settingsOpen)
-            closeSettings();
+        if (wallpaperPicker) {
+            if (settingsOpen) closeSettings();
+            screenTimeOpen = false;
+        }
     }
 
     onPowerMenuChanged: {
-        if (powerMenu && settingsOpen)
-            closeSettings();
+        if (powerMenu) {
+            if (settingsOpen) closeSettings();
+            screenTimeOpen = false;
+        }
     }
 
     onToolBarChanged: {
-        if (toolBar && settingsOpen)
-            closeSettings();
+        if (toolBar) {
+            if (settingsOpen) closeSettings();
+            screenTimeOpen = false;
+        }
     }
 
     onNotifWidgetChanged: {
-        if (notifWidget && settingsOpen)
-            closeSettings();
+        if (notifWidget) {
+            if (settingsOpen) closeSettings();
+            screenTimeOpen = false;
+        }
     }
 
     onControlCenterChanged: {
-        if (controlCenter && settingsOpen)
-            closeSettings();
+        if (controlCenter) {
+            if (settingsOpen) closeSettings();
+            screenTimeOpen = false;
+        }
+    }
+
+    onLauncherOpenChanged: {
+        if (launcherOpen)
+            screenTimeOpen = false;
     }
 
     property Settings legacyProfilePictureSettings: Settings {
@@ -555,6 +620,12 @@ QtObject {
         property alias notchClockSec: root.notchClockSec
         property alias enableVisualizer: root.enableVisualizer
         property alias enableMusicIcon: root.enableMusicIcon
+        property alias screenTimeEnabled: root.screenTimeEnabled
+        property alias screenTimeBarIndicator: root.screenTimeBarIndicator
+        property alias screenTimeNotifyOnLimit: root.screenTimeNotifyOnLimit
+        property alias screenTimeDailyLimit: root.screenTimeDailyLimit
+        property alias screenTimeAppLimitsJson: root.screenTimeAppLimitsJson
+        property alias screenTimeExcludedAppsJson: root.screenTimeExcludedAppsJson
         
         // Integers
         property alias idleLockTime: root.idleLockTime

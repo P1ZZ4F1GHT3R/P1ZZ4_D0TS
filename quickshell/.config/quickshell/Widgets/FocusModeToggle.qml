@@ -43,6 +43,7 @@ Button {
     }
 
     Timer {
+
         id: focusTimer
 
         interval: Variables.animationDurationUI / 3.5
