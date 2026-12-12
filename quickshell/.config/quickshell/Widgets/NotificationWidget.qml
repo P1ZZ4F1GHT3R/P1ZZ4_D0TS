@@ -11,8 +11,14 @@ Item {
     readonly property var notification: daemon ? daemon.currentPopup : Variables.currentNotif
     property bool expanded: false
 
-    implicitWidth: expanded ? Math.min(notifLayout.implicitWidth, Variables.width * 8) : Variables.width * 5
-    implicitHeight: (expanded ? Variables.height + notifLayout.implicitHeight : Math.max(Variables.height * 3, notifLayout.implicitHeight)) + progressBarTrack.height
+    readonly property real collapsedWidth: Variables.width * 8
+    readonly property real expandedWidth: Variables.width * 12
+    readonly property real contentHeight: notifLayout.implicitHeight + (Variables.spacing * 2) + progressBarTrack.height
+
+    implicitWidth: expanded ? expandedWidth : collapsedWidth
+    implicitHeight: expanded
+        ? Math.max(Variables.height * 5, contentHeight)
+        : Math.max(Variables.height * 4, contentHeight)
     Layout.fillWidth: expanded
 
     Connections {
@@ -50,7 +56,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: progressBarTrack.top
-        anchors.bottomMargin: Variables.spacing
+        anchors.margins: Variables.spacing
         spacing: Variables.spacing
         opacity: !Variables.notifWidget ? 0.0 : 1.0
 
@@ -59,8 +65,13 @@ Item {
         }
 
         ClippingWrapperRectangle {
-            Layout.preferredWidth: Variables.fontSize * 2
-            Layout.preferredHeight: Variables.fontSize * 2
+            readonly property real iconSize: Math.max(Variables.fontSize * 2.4, Variables.height * 2)
+
+            Layout.preferredWidth: iconSize
+            Layout.preferredHeight: iconSize
+            Layout.minimumWidth: iconSize
+            Layout.minimumHeight: iconSize
+            Layout.alignment: Qt.AlignVCenter
             radius: Variables.imgRadius
             color: Colors.color1
             visible: notification && daemon && daemon.notificationImage(notification) !== ""
@@ -75,8 +86,8 @@ Item {
 
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.alignment: Qt.AlignVCenter
+            spacing: Variables.spacing / 2
             clip: true
 
             Text {
@@ -95,14 +106,15 @@ Item {
                 color: Variables.textColor
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap
-                maximumLineCount: expanded ? 3 : 2
+                maximumLineCount: root.expanded ? 3 : 2
                 font.pixelSize: Variables.fontSize
                 text: notification && daemon ? daemon.notificationBody(notification) : ""
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                visible: expanded && notification && notification.actions && notification.actions.length > 0
+                Layout.topMargin: Variables.spacing / 2
+                visible: root.expanded && notification && notification.actions && notification.actions.length > 0
                 spacing: Variables.spacing / 2
 
                 Repeater {
@@ -113,7 +125,7 @@ Item {
 
                         readonly property var action: notification.actions[index]
 
-                        Layout.preferredHeight: Variables.height
+                        Layout.preferredHeight: Math.max(Variables.height * 1.4, Variables.fontSize * 1.6)
                         Layout.fillWidth: true
                         radius: Variables.barRadius
                         color: Variables.buttonColor
@@ -148,21 +160,22 @@ Item {
         Rectangle {
             Layout.preferredWidth: Variables.circleWidth
             Layout.preferredHeight: Variables.circleHeight
+            Layout.minimumWidth: Variables.circleWidth
+            Layout.minimumHeight: Variables.circleHeight
             Layout.alignment: Qt.AlignTop
-            Layout.topMargin: Variables.topMargin * 2
-            Layout.rightMargin: Variables.topMargin * 3
             radius: Variables.circleRadius
             color: Variables.buttonColor
             opacity: closeMouse.containsMouse ? 0.85 : 1
-            visible: expanded
+            visible: root.expanded
 
             Text {
                 anchors.fill: parent
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 color: Variables.textColor
-                text: "X"
+                font.pixelSize: Variables.fontSize * 0.85
                 font.bold: true
+                text: "X"
             }
 
             MouseArea {

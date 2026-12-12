@@ -289,9 +289,13 @@ RowLayout {
             Item {
                 id: expandedContainer
 
-                implicitWidth: Variables.musicArtSize + (Variables.width * 5)
-                    + Variables.musicArtSize + (Variables.spacing * 8)
-                implicitHeight: expandedContent.implicitHeight + (Variables.spacing * 4)
+                readonly property real horizontalMargins: Variables.spacing * 4
+                readonly property real verticalMargins: Variables.spacing * 4
+                readonly property real baseWidth: Variables.musicArtSize + (Variables.spacing * 2) + (Variables.musicArtSize * 2) + horizontalMargins
+                readonly property real baseHeight: Math.max(Variables.musicArtSize, controlsColumn.implicitHeight) + verticalMargins
+
+                implicitWidth: expandedContent.implicitWidth + horizontalMargins
+                implicitHeight: baseHeight * (implicitWidth / baseWidth)
 
                 Rectangle {
                     anchors.fill: parent
@@ -357,9 +361,9 @@ RowLayout {
                     ColumnLayout {
                         id: controlsColumn
 
-                        Layout.preferredWidth: Variables.width * 5
-                        Layout.minimumWidth: Variables.width * 5
-                        Layout.fillWidth: true
+                        Layout.preferredWidth: Variables.musicArtSize * 2
+                        Layout.minimumWidth: Variables.musicArtSize * 2
+                        Layout.maximumWidth: Variables.musicArtSize * 2
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Variables.spacing
 
@@ -839,7 +843,9 @@ RowLayout {
                     ColumnLayout {
                         id: lyricsColumn
 
-                        Layout.preferredWidth: Variables.enableLyrics ? Variables.musicArtSize : 0
+                        Layout.preferredWidth: Variables.musicArtSize
+                        Layout.minimumWidth: Variables.musicArtSize
+                        Layout.maximumWidth: Variables.musicArtSize
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Variables.spacing
@@ -847,7 +853,7 @@ RowLayout {
 
                         Item {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Variables.musicArtSize * 1.5
+                            Layout.fillHeight: true
                             Layout.minimumHeight: 0
                             clip: true
 

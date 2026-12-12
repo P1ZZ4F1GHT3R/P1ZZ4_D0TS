@@ -49,9 +49,13 @@ Rectangle {
         root.searchMode = Variables.launcherMode;
     }
 
+    readonly property real wallpaperExtraHeight: (searchMode === "wallpaper" && wallpaperLoader.item)
+        ? wallpaperLoader.item.menuExtensionHeight
+        : 0
+
     implicitWidth: Variables.launcherOpen ? ((Variables.wallpaperPicker || searchMode === "wallpaper") ? Variables.wallpaperPickerWidth : Variables.launcherWidth) : Variables.launcherWidth / 3
     implicitHeight: Variables.launcherOpen ? (
-        searchMode === "wallpaper" ? baseHeight + Variables.wallpaperPickerHeight :
+        searchMode === "wallpaper" ? baseHeight + Variables.wallpaperPickerHeight + wallpaperExtraHeight :
         (searchInput.text.trim().length > 0 || (searchMode !== "apps" && searchMode !== "settings")
             ? baseHeight + Math.min(calculatedListHeight, maxListHeight)
             : baseHeight)
@@ -585,7 +589,8 @@ Rectangle {
             Loader {
                 id: wallpaperLoader
                 Layout.fillWidth: true
-                Layout.preferredHeight: Variables.wallpaperPickerHeight
+                Layout.fillHeight: true
+                Layout.preferredHeight: Variables.wallpaperPickerHeight + root.wallpaperExtraHeight
                 visible: root.searchMode === "wallpaper"
                 active: true
                 onLoaded: if (visible) item.forceActiveFocus()

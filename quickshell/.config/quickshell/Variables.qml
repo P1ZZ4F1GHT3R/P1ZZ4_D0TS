@@ -57,7 +57,7 @@ QtObject {
     readonly property int wallpaperCardWidth: scaled(300)
     readonly property int wallpaperCardInset: scaled(30)
     readonly property int wallpaperCardMargin: scaled(3)
-    readonly property int musicArtSize: scaled(128)
+    readonly property int musicArtSize: scaled(192)
     readonly property int musicBlurMax: scaled(64)
     readonly property int visualizerGap: scaled(2)
     readonly property int visualizerMinHeight: scaled(2)
@@ -164,6 +164,8 @@ QtObject {
         lockScreenMpris: true,
         enableLyrics: true,
         wallpaperPreviewEnabled: true,
+        wallpaperAutoShuffleEnabled: false,
+        wallpaperAutoShuffleInterval: 10 * 60,
         lockOnStart: true,
         idleLockTime: 300,
         idleSleepTime: 900,
@@ -210,6 +212,8 @@ QtObject {
     property bool lockScreenMpris: settingDefaults.lockScreenMpris
     property bool enableLyrics: settingDefaults.enableLyrics
     property bool wallpaperPreviewEnabled: settingDefaults.wallpaperPreviewEnabled
+    property bool wallpaperAutoShuffleEnabled: settingDefaults.wallpaperAutoShuffleEnabled
+    property int wallpaperAutoShuffleInterval: settingDefaults.wallpaperAutoShuffleInterval
     property bool lockOnStart: settingDefaults.lockOnStart
     property bool lockScreenClockSec: settingDefaults.lockScreenClockSec
     property bool lockscreenDate: settingDefaults.lockscreenDate
@@ -613,6 +617,8 @@ QtObject {
         property alias lockScreenMpris: root.lockScreenMpris
         property alias enableLyrics: root.enableLyrics
         property alias wallpaperPreviewEnabled: root.wallpaperPreviewEnabled
+        property alias wallpaperAutoShuffleEnabled: root.wallpaperAutoShuffleEnabled
+        property alias wallpaperAutoShuffleInterval: root.wallpaperAutoShuffleInterval
         property alias lockOnStart: root.lockOnStart
         property alias preferredMonitorIndex: root.preferredMonitorIndex
         property alias lockScreenClockSec: root.lockScreenClockSec

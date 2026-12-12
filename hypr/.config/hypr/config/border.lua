@@ -1,8 +1,8 @@
 hl.config({
     general = {
         col = {
-            active_border = { colors = { "rgb(768A79)", "rgb(7B6756)", "rgb(596C60)", "rgb(434343)", "rgb(A48263)" } },
-            inactive_border = "rgba(1C1C18ee)",
+            active_border = { colors = { "rgb(866B74)", "rgb(8B3A51)", "rgb(605E60)", "rgb(593E47)", "rgb(797878)" } },
+            inactive_border = "rgba(080808ee)",
         },
     },
 })

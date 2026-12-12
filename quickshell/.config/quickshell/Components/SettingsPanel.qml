@@ -149,6 +149,8 @@ Item {
         { key: "lockScreenMpris", label: "Lockscreen media", description: "Keep playback controls available while locked.", type: "toggle" },
         { key: "enableLyrics", label: "Synced lyrics", description: "Show lyrics in the expanded media widget.", type: "toggle" },
         { key: "wallpaperPreviewEnabled", label: "Live wallpaper preview", description: "Preview a selected wallpaper before applying it.", type: "toggle" },
+        { key: "wallpaperAutoShuffleEnabled", label: "Auto-rotate wallpaper", description: "Automatically apply a random wallpaper on a timer.", type: "toggle" },
+        { key: "wallpaperAutoShuffleInterval", label: "Rotation interval", description: "How often a new random wallpaper is applied.", type: "slider", min: 1, max: 240, factor: 60, suffix: " min" },
         { key: "disablePopups", label: "Quiet notifications", description: "Suppress desktop toast popups without disabling notifications.", type: "toggle" },
         { key: "notifTimer", label: "Toast duration", description: "How long a notification stays on screen.", type: "slider", min: 1000, max: 10000, suffix: " ms" },
         { key: "compactVisualizerSize", label: "Visualizer bar count", description: "Number of visualizer bars in the closed notch", type: "slider", min: 3, max: 12},
