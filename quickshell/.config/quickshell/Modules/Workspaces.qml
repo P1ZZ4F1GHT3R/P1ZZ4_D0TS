@@ -98,18 +98,19 @@ Rectangle {
     }
 
     Rectangle {
-        id: focus
+        id: focusIndicator
 
         readonly property int activeId: Hyprland.focusedWorkspace?.id ?? 1
-        readonly property int targetIndex: activeId - 1
-        readonly property bool isOutOfRange: activeId > wsRepeater.count
-        readonly property Item targetItem: (!isOutOfRange && targetIndex >= 0) ? wsRepeater.itemAt(targetIndex) : null
+        readonly property bool hasTarget: activeId >= 1 && activeId <= wsRepeater.count
+        readonly property Item targetItem: hasTarget ? wsRepeater.itemAt(activeId - 1) : null
+        property real lastX: 0
 
-        anchors.verticalCenter: parent.verticalCenter 
-        x: targetItem ? (rowLayout.x + targetItem.x) - ((width - targetItem.width) / 2) : x
+        anchors.verticalCenter: parent.verticalCenter
+        x: targetItem ? (rowLayout.x + targetItem.x) - ((width - targetItem.width) / 2) : lastX
+        onXChanged: if (targetItem) lastX = x
         implicitHeight: Variables.circleHeight
         implicitWidth: Variables.circleWidth
-        color: (!isOutOfRange && targetItem) ? Variables.borderColor : "transparent"
+        color: targetItem ? Variables.borderColor : "transparent"
         radius: Variables.circleRadius
         border.width: Variables.borderWidth
         border.color: Variables.borderColor
@@ -171,7 +172,7 @@ Rectangle {
                 color: Variables.borderColor
                 radius: Variables.circleRadius
                 
-                Text { text: "S"; anchors.centerIn: parent; color: Variables.textColor }
+                Text { text: "S"; anchors.centerIn: parent; color: Variables.textColor; font.pixelSize: Variables.fontSize }
             }
         }
     }

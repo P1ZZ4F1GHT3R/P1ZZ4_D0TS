@@ -23,7 +23,7 @@ color_space = "lch"
 # harddark - harddark16 - harddarkcomp - harddarkcomp16
 # softdark - softdark16 - softdarkcomp - softdarkcomp16
 # softlight - softlight16 - softlightcomp - softlightcomp16
-palette = "harddark16"
+palette = "darkcomp16"
 
 # Ensures a "readable contrast" (OPTIONAL, disabled by default)
 # Should only be enabled when you notice an unreadable contrast frequently happening
@@ -33,7 +33,7 @@ check_contrast = true
 # Color saturation, between [1% and 100%] (OPTIONAL, disabled by default)
 # usually something higher than 50 increases the saturation and below
 # decreases it (on a scheme with strong and vivid colors)
-#saturation = 50
+#saturation = 40
 
 # Alpha value for templating, by default 100 (no other use whatsoever)
 #alpha = 100
@@ -74,6 +74,12 @@ swaync = { src = "swaync.css", dst = "~/.config/swaync/colors.css" }
 
 colloid = { src = "color-palette-wallust.scss", dst = "~/.local/share/colloid-src/src/sass/_color-palette-wallust.scss"}
 
+dolphin = { src = 'dolphin-colors', dst = '~/.local/share/color-schemes/Wallust.colors'}
+
+qt6ct = { src = 'qt6ct.qss', dst = '~/.config/qt6ct/qss/wallust-style.qss'}
+
+qt6ct-palette = { src = 'qt6ct-colors', dst = '~/.config/qt6ct/colors/wallust.conf'}
+
 ghostty = { src = "ghostty.conf", dst = "~/.config/ghostty/themes/wallust.conf" }
 
 vicinae = { src = 'vicinae.toml', dst = '~/.local/share/vicinae/themes/wallust.toml'}
@@ -81,3 +87,7 @@ vicinae = { src = 'vicinae.toml', dst = '~/.local/share/vicinae/themes/wallust.t
 hyprcolors = { src = 'hyprcolors.lua', dst = '~/.config/hypr/hyprcolors.lua'}
 
 quickshell = { src = 'colors.json', dst = '~/.config/quickshell/colors.json'}
+
+zen = { src = 'zen-colors.css', dst = '~/.cache/wallust/zen-colors.css'}
+
+pywalfox = { src = 'pywal.json', dst = '~/.cache/wal/colors.json'}

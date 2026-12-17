@@ -12,7 +12,29 @@ Item {
     readonly property alias server: notificationServer
     readonly property var trackedNotifications: notificationServer.trackedNotifications
     readonly property int trackedCount: notificationServer.trackedNotifications.values.length
-    readonly property var groupedNotifications: buildNotificationGroups(trackedNotifications.values)
+    // Capture-tool notifications (screenshots, recordings, OCR, color picker,
+    // lens) show as popups but never pile up in the tray.
+    function isCaptureNotification(notification) {
+        if (!notification)
+            return false
+
+        var summary = String(notification.summary || "").toLowerCase()
+        return summary.startsWith("screenshot")
+            || summary.startsWith("screen recorder")
+            || summary.startsWith("ocr")
+            || summary.startsWith("color picker")
+            || summary.startsWith("google lens")
+    }
+
+    readonly property var groupedNotifications: {
+        var tray = []
+        var values = trackedNotifications.values
+        for (var i = 0; i < values.length; i++) {
+            if (!isCaptureNotification(values[i]))
+                tray.push(values[i])
+        }
+        return buildNotificationGroups(tray)
+    }
     readonly property int popupCount: popupNotifications.length
     readonly property var currentPopup: popupNotifications.length > 0 ? popupNotifications[0] : null
 
@@ -85,7 +107,20 @@ Item {
         if (!notification)
             return ""
 
-        return notification.image || notification.appIcon || ""
+        var img = String(notification.image || notification.appIcon || "")
+
+        // notify-send -i is not always surfaced by the server, so fall back to
+        // the file path from our own capture script's body text
+        if (img === "" && isCaptureNotification(notification)) {
+            var match = String(notification.body || "").match(/Saved to (\S+)/)
+            if (match)
+                img = match[1]
+        }
+
+        if (img !== "" && img.charAt(0) === "/")
+            return "file://" + img
+
+        return img
     }
 
     function timeoutFor(notification) {

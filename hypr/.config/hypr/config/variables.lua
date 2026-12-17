@@ -4,7 +4,7 @@
 mainMod = "SUPER"
 secondMod = "ALT"
 terminal = "ghostty"
-fileManager = "thunar"
+fileManager = "dolphin"
 browser = "zen-browser"
 launcher = "vicinae"
 volumeBrightness = os.getenv("HOME") .. "/.config/scripts/media/volume-brightness.sh"

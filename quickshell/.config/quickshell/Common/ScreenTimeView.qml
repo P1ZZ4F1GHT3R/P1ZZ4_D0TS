@@ -104,15 +104,20 @@ Item {
 
     function openPicker(mode) {
         pickerQuery = "";
-        pickerInput.text = "";
+        if (pickerLoader.item)
+            pickerLoader.item.pickerField.text = "";
         appPickerMode = mode;
-        Qt.callLater(() => pickerInput.forceInputFocus());
+        Qt.callLater(() => {
+            if (pickerLoader.item)
+                pickerLoader.item.pickerField.forceInputFocus();
+        });
     }
 
     function closePicker() {
         appPickerMode = "";
         pickerQuery = "";
-        pickerInput.text = "";
+        if (pickerLoader.item)
+            pickerLoader.item.pickerField.text = "";
         viewRoot.forceActiveFocus();
     }
 
@@ -182,7 +187,7 @@ Item {
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true
-            mipmap: true
+            sourceSize: Qt.size(appImg.width, appImg.height)
             source: ScreenTimeService.iconSource(badgeRoot.iconName)
             visible: source !== "" && status === Image.Ready
         }
@@ -592,8 +597,13 @@ Item {
             Layout.fillHeight: true
             clip: true
 
-            // ==================== DAILY TAB ====================
-            ColumnLayout {
+            Loader {
+                id: dailyLoader
+                anchors.fill: parent
+                // Content stays alive through the tab fade so exit
+                // animations show live content; unloaded otherwise.
+                active: viewRoot.activeTab === "daily" || viewRoot.dailyFocus > 0.02
+                sourceComponent: ColumnLayout {
                 anchors.fill: parent
                 spacing: Variables.spacing * 0.75
                 opacity: viewRoot.dailyFocus
@@ -1227,6 +1237,7 @@ Item {
 
                             ListView {
                                 id: dailyAppsList
+                                reuseItems: true
                                 anchors.fill: parent
                                 spacing: Variables.scaled(6)
                                 clip: true
@@ -1356,10 +1367,16 @@ Item {
                         }
                     }
                 }
+                }
             }
 
-            // ==================== WEEKLY TAB ====================
-            ColumnLayout {
+            Loader {
+                id: weeklyLoader
+                anchors.fill: parent
+                // Content stays alive through the tab fade so exit
+                // animations show live content; unloaded otherwise.
+                active: viewRoot.activeTab === "weekly" || viewRoot.weeklyFocus > 0.02
+                sourceComponent: ColumnLayout {
                 anchors.fill: parent
                 spacing: Variables.spacing * 0.75
                 opacity: viewRoot.weeklyFocus
@@ -1615,6 +1632,7 @@ Item {
 
                             ListView {
                                 id: weeklyAppsList
+                                reuseItems: true
                                 anchors.fill: parent
                                 spacing: Variables.scaled(6)
                                 clip: true
@@ -1707,10 +1725,16 @@ Item {
                         }
                     }
                 }
+                }
             }
 
-            // ==================== LIMITS TAB ====================
-            Flickable {
+            Loader {
+                id: limitsLoader
+                anchors.fill: parent
+                // Content stays alive through the tab fade so exit
+                // animations show live content; unloaded otherwise.
+                active: viewRoot.activeTab === "limits" || viewRoot.limitsFocus > 0.02
+                sourceComponent: Flickable {
                 anchors.fill: parent
                 contentWidth: width
                 contentHeight: limitsCol.implicitHeight
@@ -2057,10 +2081,17 @@ Item {
                         }
                     }
                 }
+                }
             }
 
-            // ==================== INLINE APP PICKER OVERLAY ====================
-            Rectangle {
+            Loader {
+                id: pickerLoader
+                anchors.fill: parent
+                // Content stays alive through the tab fade so exit
+                // animations show live content; unloaded otherwise.
+                active: viewRoot.appPickerMode !== "" || viewRoot.pickerFocus > 0.02
+                sourceComponent: Rectangle {
+                readonly property alias pickerField: pickerInput
                 anchors.fill: parent
                 radius: Variables.settingsCardRadius
                 color: Variables.backgroundColorUI
@@ -2115,6 +2146,7 @@ Item {
 
                     ListView {
                         id: pickerList
+                        reuseItems: true
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: Variables.scaled(5)
@@ -2172,6 +2204,7 @@ Item {
                             }
                         }
                     }
+                }
                 }
             }
         }

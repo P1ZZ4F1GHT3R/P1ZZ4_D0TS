@@ -1,0 +1,148 @@
+# Wallust-generated KDE color scheme (Dolphin and other Qt/KDE apps)
+# Hex values are accepted by Qt6's QColor parsing.
+[KDE]
+contrast=4
+
+[General]
+ColorScheme=Wallust
+Name=Wallust
+
+[ColorEffects:Disabled]
+Color=195,199,207
+ColorAmount=0
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color={{ color8 }}
+ColorAmount=0.025
+ColorEffect=2
+ContrastAmount=0.1
+ContrastEffect=2
+Enable=false
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+BackgroundAlternate={{ background | lighten(0.03) }}
+BackgroundNormal={{ background }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ foreground }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[Colors:Complementary]
+BackgroundAlternate={{ background | lighten(0.05) }}
+BackgroundNormal={{ background }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ foreground }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[Colors:Header]
+BackgroundAlternate={{ background | lighten(0.02) }}
+BackgroundNormal={{ background }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ foreground }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[Colors:Header][Inactive]
+BackgroundAlternate={{ background | darken(0.02) }}
+BackgroundNormal={{ background | darken(0.01) }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ color8 }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[Colors:Selection]
+BackgroundAlternate={{ color4 | darken(0.2) }}
+BackgroundNormal={{ color4 }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ background }}
+ForegroundInactive={{ background }}
+ForegroundLink={{ background }}
+ForegroundNegative={{ background }}
+ForegroundNeutral={{ background }}
+ForegroundNormal={{ background }}
+ForegroundPositive={{ background }}
+ForegroundVisited={{ background }}
+
+[Colors:Tooltip]
+BackgroundAlternate={{ background | lighten(0.05) }}
+BackgroundNormal={{ background | lighten(0.03) }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ foreground }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[Colors:View]
+BackgroundAlternate={{ color0 | lighten(0.03) }}
+BackgroundNormal={{ background }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ foreground }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[Colors:Window]
+BackgroundAlternate={{ background | lighten(0.02) }}
+BackgroundNormal={{ background }}
+DecorationFocus={{ color4 }}
+DecorationHover={{ color4 }}
+ForegroundActive={{ color4 }}
+ForegroundInactive={{ color8 }}
+ForegroundLink={{ color4 }}
+ForegroundNegative=255,110,110
+ForegroundNeutral=250,190,110
+ForegroundNormal={{ foreground }}
+ForegroundPositive=130,220,130
+ForegroundVisited={{ color5 }}
+
+[WM]
+activeBackground={{ background }}
+activeBlend={{ foreground }}
+activeForeground={{ foreground }}
+inactiveBackground={{ background | darken(0.02) }}
+inactiveBlend={{ color8 }}
+inactiveForeground={{ color8 }}

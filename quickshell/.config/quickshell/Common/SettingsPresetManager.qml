@@ -130,6 +130,7 @@ RowLayout {
                     id: saveMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         if (Variables.saveCustomPasswordPreset())
                             Variables.clearCustomPresetDraft()
@@ -206,11 +207,13 @@ RowLayout {
 
                 width: ListView.view.width
                 height: Variables.settingsPresetListRowHeight
-                radius: Variables.barRadius
-                color: presetRow.isRowHovered || presetRow.isActive
-                    ? Variables.iconColor : Variables.uiColor
-                border.color: presetRow.isRowHovered || presetRow.isActive
-                    ? Variables.buttonColor : Variables.borderColor
+                radius: Variables.settingsInputRadius
+                color: presetRow.isActive
+                    ? Variables.iconColor
+                    : presetRow.isRowHovered ? Qt.lighter(Variables.uiColor, 1.08) : Variables.uiColor
+                border.color: presetRow.isActive
+                    ? Variables.iconColor
+                    : presetRow.isRowHovered ? Qt.alpha(Variables.iconColor, 0.55) : Variables.borderColor
                 border.width: 1
                 activeFocusOnTab: true
 
@@ -225,6 +228,7 @@ RowLayout {
                     id: editMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: Variables.selectPasswordPreset(presetRow.presetId)
                 }
 
@@ -242,7 +246,7 @@ RowLayout {
                         text: presetRow.modelData.name
                         font.pixelSize: Variables.fontSize * 0.68
                         font.weight: Font.DemiBold
-                        color: presetRow.isRowHovered || presetRow.isActive ? Variables.uiColor : Variables.textColor
+                        color: presetRow.isActive ? Variables.uiColor : Variables.textColor
                         elide: Text.ElideRight
                     }
 
@@ -250,7 +254,7 @@ RowLayout {
                         Layout.fillWidth: true
                         text: presetRow.modelData.glyphs
                         font.pixelSize: Variables.fontSize * 0.72
-                        color: presetRow.isRowHovered || presetRow.isActive ? Variables.uiColor : Variables.textColor
+                        color: presetRow.isActive ? Variables.uiColor : Variables.textColor
                         opacity: 0.82
                         elide: Text.ElideRight
                     }
@@ -282,9 +286,9 @@ RowLayout {
                             text: "×"
                             font.pixelSize: Variables.fontSize * 0.72
                             font.weight: Font.Bold
-                            color: rowDeleteMouse.containsMouse || presetRow.isRowHovered || presetRow.isActive
+                            color: rowDeleteMouse.containsMouse
                                 ? Variables.uiColor
-                                : Variables.textColor
+                                : presetRow.isActive ? Variables.uiColor : Variables.textColor
                         }
 
                         MouseArea {

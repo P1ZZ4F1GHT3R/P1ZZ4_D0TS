@@ -1,0 +1,10 @@
+# Wallust-generated qt6ct color scheme (QPalette roles).
+# 21 roles in QPalette order: WindowText, Button, Light, Midlight, Dark, Mid,
+# Text, BrightText, ButtonText, Base, Window, Shadow, Highlight,
+# HighlightedText, Link, LinkVisited, AlternateBase, NoRole, ToolTipBase,
+# ToolTipText, PlaceholderText. Accent (Qt 6.6 role 21) is not emitted by qt6ct.
+# Enable with custom_palette=true in qt6ct.conf.
+[ColorScheme]
+active_colors={{ foreground }}, {{ background | lighten(0.02) }}, {{ color0 | lighten(0.08) }}, {{ color0 | lighten(0.04) }}, {{ color0 | darken(0.05) }}, {{ color0 }}, {{ foreground }}, {{ foreground }}, {{ foreground }}, {{ background }}, {{ background }}, {{ color0 }}, {{ color4 }}, {{ background }}, {{ color4 }}, {{ color5 }}, {{ color0 | lighten(0.03) }}, {{ background }}, {{ background | lighten(0.03) }}, {{ foreground }}, {{ color8 }}
+disabled_colors={{ color8 }}, {{ background | lighten(0.02) }}, {{ color0 | lighten(0.04) }}, {{ color0 | lighten(0.02) }}, {{ color0 | darken(0.05) }}, {{ color0 | darken(0.02) }}, {{ color8 }}, {{ color8 }}, {{ color8 }}, {{ background }}, {{ background }}, {{ color0 }}, {{ color4 | darken(0.2) }}, {{ background }}, {{ color8 }}, {{ color8 }}, {{ background | lighten(0.01) }}, {{ background }}, {{ background | lighten(0.03) }}, {{ color8 }}, {{ color8 | darken(0.1) }}
+inactive_colors={{ color8 }}, {{ background | lighten(0.02) }}, {{ color0 | lighten(0.08) }}, {{ color0 | lighten(0.04) }}, {{ color0 | darken(0.05) }}, {{ color0 }}, {{ color8 }}, {{ foreground }}, {{ color8 }}, {{ background | darken(0.01) }}, {{ background | darken(0.01) }}, {{ color0 }}, {{ color4 }}, {{ background }}, {{ color4 }}, {{ color5 }}, {{ color0 | lighten(0.03) }}, {{ background }}, {{ background | lighten(0.02) }}, {{ color8 }}, {{ color8 }}

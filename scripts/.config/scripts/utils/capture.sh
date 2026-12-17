@@ -18,7 +18,7 @@ screenshot() {
     if [ -z "$area" ]; then exit 1; fi
     
     if grim -g "$area" "$file" 2>/dev/null && [ -s "$file" ]; then
-        wl-copy < "$file"
+        wl-copy -t image/png < "$file"
         notify "Screenshot" "Saved to $file & copied to clipboard" -i "$file"
     else
         rm -f "$file"

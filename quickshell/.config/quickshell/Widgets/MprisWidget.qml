@@ -20,6 +20,163 @@ RowLayout {
     property int lyricsRequestId: 0
     property var lyricsCache: ({})
     property real currentPosition: 0
+    property real reportedPosition: 0
+    property real reportedAt: 0
+    property bool progressSnap: false
+
+    readonly property bool playerIsPlaying: Boolean(activePlayer && activePlayer.isPlaying)
+
+    component CrossfadeImage: Item {
+        id: crossfadeRoot
+
+        property string source
+        property int duration: 300
+        property int fillMode: Image.PreserveAspectCrop
+
+        Component.onCompleted: {
+            if (frontImage.source !== source) {
+                frontImage.source = source;
+                frontImage.opacity = source !== "" ? 1 : 0;
+            }
+        }
+
+        onSourceChanged: {
+            if (source === frontImage.source)
+                return;
+            if (source === "" || frontImage.source === "") {
+                fadeIn.stop();
+                backImage.source = "";
+                frontImage.opacity = source === "" ? 0 : 1;
+                frontImage.source = source;
+                return;
+            }
+            backImage.source = frontImage.source;
+            frontImage.opacity = 0;
+            frontImage.source = source;
+            fadeIn.restart();
+        }
+
+        Image {
+            id: backImage
+
+            anchors.fill: parent
+            fillMode: crossfadeRoot.fillMode
+            opacity: frontImage.opacity < 1 ? 1 : 0
+            visible: opacity > 0
+        }
+
+        Image {
+            id: frontImage
+
+            anchors.fill: parent
+            fillMode: crossfadeRoot.fillMode
+            visible: opacity > 0
+
+            onStatusChanged: {
+                if (status === Image.Ready && crossfadeRoot.source !== "" && backImage.source !== "")
+                    fadeIn.restart();
+            }
+        }
+
+        SequentialAnimation {
+            id: fadeIn
+
+            PauseAnimation { duration: 16 }
+            NumberAnimation {
+                target: frontImage
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: crossfadeRoot.duration
+            }
+        }
+    }
+
+    function applyPosition(position, snap) {
+        progressSnap = snap
+        currentPosition = position
+        progressSnap = false
+    }
+
+    // Samples the player's reported position and dead-reckons in between, so
+    // players that rarely push position updates (YouTube in a browser) still
+    // get a smoothly advancing progress bar. Large deviations from the
+    // interpolated expectation are treated as seeks and snap immediately.
+    function samplePosition() {
+        const player = mpris.activePlayer
+        if (!player) {
+            applyPosition(0, true)
+            return
+        }
+
+        const reported = Number(player.position || 0)
+        const expected = mpris.playerIsPlaying
+            ? mpris.reportedPosition + (Date.now() - mpris.reportedAt) / 1000
+            : mpris.reportedPosition
+        const drifted = Math.abs(reported - expected) > 1.5
+
+        if (reported !== mpris.reportedPosition || drifted) {
+            mpris.reportedPosition = reported
+            mpris.reportedAt = Date.now()
+            applyPosition(reported, drifted)
+        } else {
+            const length = Number(player.length || 0)
+            applyPosition(length > 0 ? Math.min(expected, length) : expected, false)
+        }
+    }
+
+    property bool seeking: false
+    property real seekPreview: 0
+
+    readonly property real displayPosition: seeking ? seekPreview : currentPosition
+
+    // Live preview while dragging: updates the shown position without touching
+    // the player. commit=true seeks the player and snaps the bar.
+    function seekToRatio(ratio, commit) {
+        const player = mpris.activePlayer
+        const length = player ? Number(player.length || 0) : 0
+        if (!player || length <= 0) return
+
+        const target = Math.min(length, Math.max(0, ratio * length))
+        if (!commit) {
+            seeking = true
+            seekPreview = target
+            return
+        }
+
+        seeking = false
+        player.position = target
+        applyPosition(target, true)
+    }
+
+    function seekToTime(time) {
+        const player = mpris.activePlayer
+        if (!player) return
+        player.position = time
+        applyPosition(time, true)
+    }
+
+    readonly property bool lyricsVisible: Variables.enableLyrics
+        && (lyricsLoading || lyricLines.length > 0 || lyricsSynced)
+
+    function cycleLoopStatus() {
+        const player = mpris.activePlayer
+        if (!player) return
+
+        if (player.loopState === MprisLoopState.None)
+            player.loopState = MprisLoopState.Playlist
+        else if (player.loopState === MprisLoopState.Playlist)
+            player.loopState = MprisLoopState.Track
+        else
+            player.loopState = MprisLoopState.None
+    }
+
+    function formatTime(seconds) {
+        const total = Math.max(0, Math.floor(Number(seconds) || 0))
+        const minutes = Math.floor(total / 60)
+        const secs = total % 60
+        return minutes + ":" + (secs < 10 ? "0" + secs : secs)
+    }
 
     property string lyricTrackKey: {
         const player = mpris.activePlayer
@@ -192,7 +349,7 @@ RowLayout {
         running: Variables.expandedState && mpris.activePlayer !== null
         repeat: true
         onTriggered: {
-            mpris.currentPosition = mpris.activePlayer.position || 0
+            mpris.samplePosition()
             if (Variables.enableLyrics && mpris.lyricsSynced && mpris.lyricLines.length > 0) {
                 mpris.updateCurrentLyric()
             }
@@ -218,12 +375,14 @@ RowLayout {
         target: mpris.activePlayer
         ignoreUnknownSignals: true
 
-        function onTrackTitleChanged() { 
+        function onTrackTitleChanged() {
             lyricsFetchTimer.restart()
-            mpris.currentPosition = 0
+            mpris.reportedPosition = 0
+            mpris.reportedAt = Date.now()
+            mpris.applyPosition(0, true)
         }
         function onTrackArtistChanged() { lyricsFetchTimer.restart() }
-        function onPositionChanged() { mpris.currentPosition = mpris.activePlayer.position }
+        function onPositionChanged() { mpris.samplePosition() }
     }
 
     Connections {
@@ -232,7 +391,7 @@ RowLayout {
         function onExpandedStateChanged() {
             if (Variables.expandedState) {
                 lyricsFetchTimer.restart()
-                if (mpris.activePlayer) mpris.currentPosition = mpris.activePlayer.position || 0
+                if (mpris.activePlayer) mpris.samplePosition()
                 mpris.updateCurrentLyric()
             }
         }
@@ -257,15 +416,15 @@ RowLayout {
 
         opacity: Variables.expandedState || Variables.powerMenu || Variables.notifWidget ? 0.0 : 1.0
         visible: !Variables.expandedState && Variables.enableMusicIcon
-    
+
         Behavior on opacity {
             NumberAnimation { duration: Variables.fadeAnimation }
         }
 
-        Image {
+        CrossfadeImage {
+            anchors.fill: parent
+            duration: Variables.fadeAnimation
             source: mpris.activePlayer ? (mpris.activePlayer.trackArtUrl || "") : ""
-
-            fillMode: Image.PreserveAspectCrop
             visible: source != ""
         }
 
@@ -289,13 +448,14 @@ RowLayout {
             Item {
                 id: expandedContainer
 
-                readonly property real horizontalMargins: Variables.spacing * 4
-                readonly property real verticalMargins: Variables.spacing * 4
-                readonly property real baseWidth: Variables.musicArtSize + (Variables.spacing * 2) + (Variables.musicArtSize * 2) + horizontalMargins
-                readonly property real baseHeight: Math.max(Variables.musicArtSize, controlsColumn.implicitHeight) + verticalMargins
+                readonly property real horizontalPadding: Variables.spacing * 2
+                readonly property real verticalPadding: Variables.spacing * 1.25
+                readonly property real controlsWidth: Variables.musicArtSize * 2.4
+                readonly property real lyricsWidth: Variables.musicArtSize * 1.15
+                readonly property real controlsExtraWidth: mpris.lyricsVisible ? 0 : lyricsWidth
 
-                implicitWidth: expandedContent.implicitWidth + horizontalMargins
-                implicitHeight: baseHeight * (implicitWidth / baseWidth)
+                implicitWidth: expandedContent.implicitWidth + (horizontalPadding * 2)
+                implicitHeight: Math.max(Variables.musicArtSize, controlsColumn.implicitHeight) + (verticalPadding * 2)
 
                 Rectangle {
                     anchors.fill: parent
@@ -313,12 +473,14 @@ RowLayout {
                         Item {
                             anchors.fill: parent
 
-                            Image {
+                            CrossfadeImage {
                                 id: blurredBgSource
+                                duration: Variables.fadeAnimation
                                 source: mpris.activePlayer ? (mpris.activePlayer.trackArtUrl || "") : ""
-                                anchors.fill: parent
-                                fillMode: Image.PreserveAspectCrop
-                                visible: false 
+                                anchors {
+                                    fill: parent
+                                    margins: -Math.ceil(Variables.musicBlurMax * 0.69)
+                                }
                             }
 
                             MultiEffect {
@@ -326,6 +488,7 @@ RowLayout {
                                 anchors.fill: parent
                                 blurEnabled: true
                                 blurMax: Variables.musicBlurMax
+                                autoPaddingEnabled: false
                                 blur: 0.69 //heh nice
                             }
 
@@ -342,7 +505,10 @@ RowLayout {
                     id: expandedContent
 
                     anchors.fill: parent
-                    anchors.margins: Variables.spacing * 2
+                    anchors.leftMargin: expandedContainer.horizontalPadding
+                    anchors.rightMargin: expandedContainer.horizontalPadding
+                    anchors.topMargin: expandedContainer.verticalPadding
+                    anchors.bottomMargin: expandedContainer.verticalPadding
                     spacing: Variables.spacing * 2
 
                     ClippingWrapperRectangle {
@@ -351,21 +517,21 @@ RowLayout {
                         Layout.alignment: Qt.AlignVCenter
                         radius: Variables.imgRadius
 
-                        Image {
+                        CrossfadeImage {
+                            duration: Variables.fadeAnimation
                             source: mpris.activePlayer ? (mpris.activePlayer.trackArtUrl || "") : ""
                             anchors.fill: parent
-                            fillMode: Image.PreserveAspectCrop
                         }
                     }
 
                     ColumnLayout {
                         id: controlsColumn
 
-                        Layout.preferredWidth: Variables.musicArtSize * 2
-                        Layout.minimumWidth: Variables.musicArtSize * 2
-                        Layout.maximumWidth: Variables.musicArtSize * 2
+                        Layout.preferredWidth: expandedContainer.controlsWidth + expandedContainer.controlsExtraWidth
+                        Layout.minimumWidth: Layout.preferredWidth
+                        Layout.maximumWidth: Layout.preferredWidth
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: Variables.spacing
+                        spacing: Variables.spacing * 0.65
 
                         Item {
                             id: textContainer
@@ -376,7 +542,7 @@ RowLayout {
                             Column {
                                 id: metadataHeader
                                 width: textContainer.width
-                                spacing: Variables.topMargin / 2
+                                spacing: Variables.spacing * 0.35
 
                                 Item {
                                     id: titleClip
@@ -444,18 +610,47 @@ RowLayout {
                             }
                         }
 
-                        Item {
-                            id: visualizerProgressContainer
-
-                            Layout.topMargin: Variables.height / 4
+                        RowLayout {
+                            Layout.topMargin: Variables.spacing * 0.9
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Variables.height * 3
-                            Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+                            Layout.preferredHeight: Variables.musicArtSize * 0.42
+                            spacing: Variables.spacing * 1.5
+
+                            Text {
+                                Layout.alignment: Qt.AlignVCenter
+                                visible: Variables.mediaShowTime
+                                text: mpris.formatTime(mpris.displayPosition)
+                                color: Variables.uiColor
+                                opacity: 0.7
+                                font.pixelSize: Variables.fontSize * 0.7
+                                font.weight: Font.Medium
+                            }
+
+                            Item {
+                                id: visualizerProgressContainer
+
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
 
                             property real barScale: 0.3
                             property int minBarHeight: Variables.mprisVisualizerMinHeight
                             property int barCount: 30
                             readonly property var audioData: AudioVisualizerService.audioData
+
+                            MouseArea {
+                                id: seekArea
+
+                                anchors.fill: parent
+                                enabled: mpris.activePlayer && Number(mpris.activePlayer.length || 0) > 0
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+                                onPressed: (mouse) => mpris.seekToRatio(mouse.x / width, false)
+                                onPositionChanged: (mouse) => {
+                                    if (pressed) mpris.seekToRatio(mouse.x / width, false)
+                                }
+                                onReleased: (mouse) => mpris.seekToRatio(mouse.x / width, true)
+                                onCanceled: mpris.seeking = false
+                            }
 
                             Column {
                                 id: bgVisualizer
@@ -517,19 +712,21 @@ RowLayout {
                                 anchors.bottom: parent.bottom
                                 
                                 width: {
-                                    if (mpris.activePlayer && mpris.activePlayer.length > 0) {
-                                        return parent.width * (mpris.currentPosition / mpris.activePlayer.length)
+                                    const length = mpris.activePlayer ? Number(mpris.activePlayer.length || 0) : 0
+                                    if (length > 0) {
+                                        return parent.width * Math.min(1, Math.max(0, mpris.displayPosition / length))
                                     }
                                     return 0
                                 }
-                                
-                                clip: true 
 
-                                Behavior on width { 
-                                    NumberAnimation { 
-                                        duration: (mpris.activePlayer && mpris.activePlayer.isPlaying) ? 0 : Variables.fadeAnimation 
-                                        easing.type: Easing.InOutCubic
-                                    } 
+                                clip: true
+
+                                Behavior on width {
+                                    NumberAnimation {
+                                        duration: (mpris.progressSnap || mpris.seeking) ? 0
+                                            : (mpris.playerIsPlaying ? 250 : Variables.fadeAnimation)
+                                        easing.type: Easing.Linear
+                                    }
                                 }
 
                                 Column {
@@ -574,9 +771,9 @@ RowLayout {
                                                 color: Variables.buttonColor
                                                 radius: Variables.barRadius
                                                 anchors.top: parent.top
-                                                
+
                                                 Behavior on height {
-                                                    NumberAnimation { 
+                                                    NumberAnimation {
                                                         duration: (mpris.activePlayer && mpris.activePlayer.isPlaying) ? 0 : Variables.animationDurationUI
                                                         easing.type: Easing.InOutCubic
                                                     }
@@ -588,17 +785,132 @@ RowLayout {
                             }
                         }
 
+                            Text {
+                                Layout.alignment: Qt.AlignVCenter
+                                visible: Variables.mediaShowTime
+                                text: mpris.activePlayer ? mpris.formatTime(mpris.activePlayer.length) : "0:00"
+                                color: Variables.uiColor
+                                opacity: 0.7
+                                font.pixelSize: Variables.fontSize * 0.7
+                                font.weight: Font.Medium
+                            }
+                        }
+
                         RowLayout {
                             Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: Variables.topMargin
-                            spacing: Variables.spacing * 4
+                            Layout.topMargin: Variables.spacing * 0.75
+                            spacing: Variables.spacing * 2.3
+
+                            Rectangle {
+                                id: shuffleButton
+
+                                readonly property bool available: Boolean(mpris.activePlayer && mpris.activePlayer.shuffleSupported)
+                                readonly property bool isActive: available && Boolean(mpris.activePlayer.shuffle)
+
+                                Layout.preferredWidth: Variables.circleWidth * 1.35
+                                Layout.preferredHeight: Variables.circleHeight * 1.35
+                                radius: Variables.circleRadius
+                                color: Variables.buttonColor
+                                opacity: available ? 1.0 : 0.3
+                                transformOrigin: Item.Center
+
+                                onIsActiveChanged: shuffleToggleAnim.restart()
+
+                                scale: shuffleMouse.pressed ? 0.86 : 1.0
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: shuffleMouse.pressed ? 90 : 280
+                                        easing.type: shuffleMouse.pressed ? Easing.OutCubic : Easing.OutBack
+                                        easing.overshoot: 1.6
+                                    }
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: Variables.textColor
+                                    opacity: shuffleMouse.pressed ? 0.14 : 0.0
+                                    Behavior on opacity { NumberAnimation { duration: Variables.fadeAnimation } }
+                                }
+
+                                Text {
+                                    id: shuffleIcon
+                                    anchors.centerIn: parent
+                                    text: "\uF074"
+                                    color: shuffleButton.isActive ? Variables.iconColor : Variables.textColor
+                                    opacity: shuffleButton.isActive ? 1.0 : 0.7
+                                    font.pixelSize: Variables.fontSize
+                                    transformOrigin: Item.Center
+
+                                    SequentialAnimation {
+                                        id: shuffleToggleAnim
+
+                                        ParallelAnimation {
+                                            NumberAnimation {
+                                                target: shuffleIcon
+                                                property: "rotation"
+                                                to: -14
+                                                duration: 110
+                                                easing.type: Easing.OutQuad
+                                            }
+                                            NumberAnimation {
+                                                target: shuffleIcon
+                                                property: "scale"
+                                                to: 1.2
+                                                duration: 110
+                                                easing.type: Easing.OutQuad
+                                            }
+                                        }
+
+                                        ParallelAnimation {
+                                            NumberAnimation {
+                                                target: shuffleIcon
+                                                property: "rotation"
+                                                to: 10
+                                                duration: 160
+                                                easing.type: Easing.InOutQuad
+                                            }
+                                            NumberAnimation {
+                                                target: shuffleIcon
+                                                property: "scale"
+                                                to: 1.0
+                                                duration: 200
+                                                easing.type: Easing.OutBack
+                                                easing.overshoot: 1.6
+                                            }
+                                        }
+
+                                        NumberAnimation {
+                                            target: shuffleIcon
+                                            property: "rotation"
+                                            to: 0
+                                            duration: 150
+                                            easing.type: Easing.OutBack
+                                            easing.overshoot: 1.4
+                                        }
+                                    }
+
+                                    Behavior on color { ColorAnimation { duration: Variables.fadeAnimation } }
+                                    Behavior on opacity { NumberAnimation { duration: Variables.fadeAnimation } }
+                                }
+
+                                MouseArea {
+                                    id: shuffleMouse
+                                    anchors.fill: parent
+                                    enabled: shuffleButton.available
+                                    cursorShape: shuffleButton.available ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: {
+                                        if (mpris.activePlayer) mpris.activePlayer.shuffle = !mpris.activePlayer.shuffle
+                                    }
+                                }
+                            }
 
                             Rectangle {
                                 id: prevButton
-                                Layout.preferredWidth: Variables.circleWidth * 1.5
-                                Layout.preferredHeight: Variables.circleHeight * 1.5
+                                Layout.preferredWidth: Variables.circleWidth * 1.35
+                                Layout.preferredHeight: Variables.circleHeight * 1.35
                                 radius: Variables.circleRadius
-                                color: Variables.backgroundColorUI
+                                color: Variables.buttonColor
                                 transformOrigin: Item.Center
 
                                 scale: prevMouse.pressed ? 0.86 : 1.0
@@ -624,7 +936,7 @@ RowLayout {
                                     anchors.horizontalCenterOffset: 0
                                     text: ""
                                     color: Variables.textColor
-                                    font.pixelSize: Variables.fontSize * 1.2
+                                    font.pixelSize: Variables.fontSize * 1.15
                                     transformOrigin: Item.Center
 
                                     SequentialAnimation {
@@ -680,8 +992,8 @@ RowLayout {
                                 id: playPauseButton
                                 readonly property bool isPlaying: Boolean(mpris.activePlayer && mpris.activePlayer.isPlaying)
 
-                                Layout.preferredWidth: Variables.circleWidth * 3
-                                Layout.preferredHeight: Variables.circleHeight * 1.5
+                                Layout.preferredWidth: Variables.circleWidth * 2.7
+                                Layout.preferredHeight: Variables.circleHeight * 1.35
                                 radius: Variables.circleRadius
                                 color: Variables.borderColor
                                 transformOrigin: Item.Center
@@ -707,7 +1019,7 @@ RowLayout {
                                     anchors.centerIn: parent
                                     text: ""
                                     color: Variables.textColor
-                                    font.pixelSize: Variables.fontSize * 1.2
+                                    font.pixelSize: Variables.fontSize * 1.15
                                     transformOrigin: Item.Center
 
                                     opacity: playPauseButton.isPlaying ? 1.0 : 0.0
@@ -757,10 +1069,10 @@ RowLayout {
 
                             Rectangle {
                                 id: nextButton
-                                Layout.preferredWidth: Variables.circleWidth * 1.5
-                                Layout.preferredHeight: Variables.circleHeight * 1.5
+                                Layout.preferredWidth: Variables.circleWidth * 1.35
+                                Layout.preferredHeight: Variables.circleHeight * 1.35
                                 radius: Variables.circleRadius
-                                color: Variables.backgroundColorUI
+                                color: Variables.buttonColor
                                 transformOrigin: Item.Center
 
                                 scale: nextMouse.pressed ? 0.86 : 1.0
@@ -786,7 +1098,7 @@ RowLayout {
                                     anchors.horizontalCenterOffset: 0
                                     text: ""
                                     color: Variables.textColor
-                                    font.pixelSize: Variables.fontSize * 1.2
+                                    font.pixelSize: Variables.fontSize * 1.15
                                     transformOrigin: Item.Center
 
                                     SequentialAnimation {
@@ -837,19 +1149,126 @@ RowLayout {
                                     }
                                 }
                             }
+
+                            Rectangle {
+                                id: loopButton
+
+                                readonly property bool available: Boolean(mpris.activePlayer && mpris.activePlayer.loopSupported)
+                                readonly property int loopState: {
+                                    const player = mpris.activePlayer
+                                    if (!available || !player) return 0
+                                    if (player.loopState === MprisLoopState.Playlist) return 1
+                                    if (player.loopState === MprisLoopState.Track) return 2
+                                    return 0
+                                }
+                                readonly property bool isActive: loopState !== 0
+
+                                Layout.preferredWidth: Variables.circleWidth * 1.35
+                                Layout.preferredHeight: Variables.circleHeight * 1.35
+                                radius: Variables.circleRadius
+                                color: Variables.buttonColor
+                                opacity: available ? 1.0 : 0.3
+                                transformOrigin: Item.Center
+
+                                onLoopStateChanged: loopCycleAnim.restart()
+
+                                scale: loopMouse.pressed ? 0.86 : 1.0
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: loopMouse.pressed ? 90 : 280
+                                        easing.type: loopMouse.pressed ? Easing.OutCubic : Easing.OutBack
+                                        easing.overshoot: 1.6
+                                    }
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: Variables.textColor
+                                    opacity: loopMouse.pressed ? 0.14 : 0.0
+                                    Behavior on opacity { NumberAnimation { duration: Variables.fadeAnimation } }
+                                }
+
+                                Text {
+                                    id: loopIcon
+                                    anchors.centerIn: parent
+                                    text: loopButton.loopState === 2 ? "󰑘"
+                                        : loopButton.loopState === 1 ? "󰑖" : "󰑗"
+                                    color: loopButton.isActive ? Variables.iconColor : Variables.textColor
+                                    opacity: loopButton.isActive ? 1.0 : 0.7
+                                    font.pixelSize: Variables.fontSize
+                                    transformOrigin: Item.Center
+
+                                    SequentialAnimation {
+                                        id: loopCycleAnim
+
+                                        ParallelAnimation {
+                                            NumberAnimation {
+                                                target: loopIcon
+                                                property: "rotation"
+                                                to: 360
+                                                duration: 420
+                                                easing.type: Easing.InOutCubic
+                                            }
+                                            NumberAnimation {
+                                                target: loopIcon
+                                                property: "scale"
+                                                to: 1.18
+                                                duration: 150
+                                                easing.type: Easing.OutQuad
+                                            }
+                                        }
+
+                                        NumberAnimation {
+                                            target: loopIcon
+                                            property: "scale"
+                                            to: 1.0
+                                            duration: 200
+                                            easing.type: Easing.OutBack
+                                            easing.overshoot: 1.5
+                                        }
+
+                                        ScriptAction {
+                                            script: loopIcon.rotation = 0
+                                        }
+                                    }
+
+                                    Behavior on color { ColorAnimation { duration: Variables.fadeAnimation } }
+                                    Behavior on opacity { NumberAnimation { duration: Variables.fadeAnimation } }
+                                }
+
+                                MouseArea {
+                                    id: loopMouse
+                                    anchors.fill: parent
+                                    enabled: loopButton.available
+                                    cursorShape: loopButton.available ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: mpris.cycleLoopStatus()
+                                }
+                            }
                         }
                     }
 
                     ColumnLayout {
                         id: lyricsColumn
 
-                        Layout.preferredWidth: Variables.musicArtSize
-                        Layout.minimumWidth: Variables.musicArtSize
-                        Layout.maximumWidth: Variables.musicArtSize
+                        visible: mpris.lyricsVisible
+                        opacity: mpris.lyricsVisible ? 1.0 : 0.0
+                        Layout.preferredWidth: mpris.lyricsVisible ? expandedContainer.lyricsWidth : 0
+                        Layout.minimumWidth: Layout.preferredWidth
+                        Layout.maximumWidth: Layout.preferredWidth
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Variables.spacing
-                        visible: Variables.enableLyrics
+
+                        Behavior on Layout.preferredWidth {
+                            NumberAnimation {
+                                duration: Variables.fadeAnimation
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation { duration: Variables.fadeAnimation }
+                        }
 
                         Item {
                             Layout.fillWidth: true
@@ -873,7 +1292,7 @@ RowLayout {
 
                                 readonly property bool shouldShow: mpris.lyricsSynced
                                     && mpris.lyricLines.length > 0
-                                    && currentLyricText.targetText === ""
+                                    && lyricsListView.currentLineText === ""
 
                                 anchors.centerIn: parent
                                 spacing: Variables.fontSize * 0.45
@@ -958,101 +1377,73 @@ RowLayout {
                                 }
                             }
 
-                            Text {
-                                id: currentLyricText
-
-                                readonly property string targetText: (mpris.lyricsSynced
-                                    && mpris.currentLyricIndex >= 0
-                                    && mpris.currentLyricIndex < mpris.lyricLines.length)
-                                    ? mpris.lyricLines[mpris.currentLyricIndex].text : ""
+                            ListView {
+                                id: lyricsListView
 
                                 anchors.fill: parent
-                                visible: mpris.lyricsSynced && (text !== "" || targetText !== "")
-                                color: Variables.uiColor
-                                font.pixelSize: Variables.fontSize
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                wrapMode: Text.Wrap
-                                transformOrigin: Item.Center
+                                visible: mpris.lyricsSynced && mpris.lyricLines.length > 0
+                                clip: true
+                                model: mpris.lyricsSynced ? mpris.lyricLines.length : 0
+                                interactive: true
+                                // One lyric part fills the whole column at a time;
+                                // scrolling snaps part by part.
+                                highlightRangeMode: ListView.StrictlyEnforceRange
+                                preferredHighlightBegin: 0
+                                preferredHighlightEnd: height
+                                snapMode: ListView.SnapOneItem
+                                highlightMoveDuration: Variables.fadeAnimation
+                                highlightMoveVelocity: -1
 
+                                // Follow the player, but never fight the user
+                                // while they are flicking through lines.
+                                Connections {
+                                    target: mpris
+                                    function onCurrentLyricIndexChanged() {
+                                        if (mpris.currentLyricIndex >= 0 && !lyricsListView.moving)
+                                            lyricsListView.currentIndex = mpris.currentLyricIndex
+                                    }
+                                }
+                                onVisibleChanged: {
+                                    if (visible && mpris.currentLyricIndex >= 0)
+                                        currentIndex = mpris.currentLyricIndex
+                                }
                                 Component.onCompleted: {
-                                    text = targetText
-                                    opacity = targetText !== "" ? 1.0 : 0.0
-                                    scale = 1.0
+                                    if (mpris.currentLyricIndex >= 0)
+                                        currentIndex = mpris.currentLyricIndex
                                 }
 
-                                onTargetTextChanged: {
-                                    if (text === "" && targetText !== "") {
-                                        lyricTransition.stop()
-                                        text = targetText
-                                        scale = 0.85
-                                        opacity = 0.0
-                                        lyricInAnimation.restart()
-                                    } else {
-                                        lyricInAnimation.stop()
-                                        lyricTransition.restart()
-                                    }
-                                }
+                                delegate: Item {
+                                    id: lyricLine
 
-                                ParallelAnimation {
-                                    id: lyricInAnimation
+                                    required property int index
+                                    readonly property bool isCurrent: index === mpris.currentLyricIndex
 
-                                    NumberAnimation {
-                                        target: currentLyricText
-                                        property: "opacity"
-                                        to: 1.0
-                                        duration: Variables.fadeAnimation * 0.5
-                                        easing.type: Easing.InOutCubic
-                                    }
-                                    NumberAnimation {
-                                        target: currentLyricText
-                                        property: "scale"
-                                        to: 1.0
-                                        duration: Variables.fadeAnimation * 0.5
-                                        easing.type: Easing.InOutCubic
-                                    }
-                                }
+                                    width: lyricsListView.width
+                                    height: lyricsListView.height
 
-                                SequentialAnimation {
-                                    id: lyricTransition
+                                    Text {
+                                        anchors.fill: parent
+                                        text: mpris.lyricLines[index] ? mpris.lyricLines[index].text : ""
+                                        color: Variables.uiColor
+                                        font.pixelSize: Variables.fontSize
+                                        font.bold: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        wrapMode: Text.Wrap
+                                        elide: Text.ElideRight
+                                        opacity: lyricLine.isCurrent ? 1.0 : 0.35
 
-                                    ParallelAnimation {
-                                        NumberAnimation {
-                                            target: currentLyricText
-                                            property: "opacity"
-                                            to: 0.0
-                                            duration: Variables.fadeAnimation * 0.5
-                                            easing.type: Easing.InOutCubic
-                                        }
-                                        NumberAnimation {
-                                            target: currentLyricText
-                                            property: "scale"
-                                            to: 0.85
-                                            duration: Variables.fadeAnimation * 0.5
-                                            easing.type: Easing.InOutCubic
+                                        Behavior on opacity {
+                                            NumberAnimation { duration: Variables.fadeAnimation; easing.type: Easing.InOutCubic }
                                         }
                                     }
 
-                                    ScriptAction {
-                                        script: currentLyricText.text = currentLyricText.targetText
+                                    TapHandler {
+                                        onTapped: mpris.seekToTime(mpris.lyricLines[index].time)
                                     }
 
-                                    ParallelAnimation {
-                                        NumberAnimation {
-                                            target: currentLyricText
-                                            property: "opacity"
-                                            to: currentLyricText.targetText !== "" ? 1.0 : 0.0
-                                            duration: Variables.fadeAnimation * 0.5
-                                            easing.type: Easing.InOutCubic
-                                        }
-                                        NumberAnimation {
-                                            target: currentLyricText
-                                            property: "scale"
-                                            to: 1.0
-                                            duration: Variables.fadeAnimation * 0.5
-                                            easing.type: Easing.InOutCubic
-                                        }
+                                    HoverHandler {
+                                        cursorShape: Qt.PointingHandCursor
                                     }
                                 }
                             }

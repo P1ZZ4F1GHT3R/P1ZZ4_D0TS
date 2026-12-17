@@ -1,0 +1,134 @@
+/* Zen Browser theming driven by wallust.
+ *
+ * wallust renders the palette to ~/.cache/wallust/zen-colors.css and
+ * zen-setup.sh symlinks it into the profile's chrome/ directory as
+ * wallust-colors.css, so this relative import stays portable — no
+ * hardcoded /home/<username> paths anywhere.
+ *
+ * Everything below is derived from the palette via color-mix(), so a
+ * wallpaper change re-themes the whole browser. Variable names were
+ * verified against Zen 1.26b; unknown names degrade gracefully.
+ */
+
+@import "wallust-colors.css";
+
+/* Live layer: when the Pywalfox theme is active it drives these Theme API
+ * variables on every `pywalfox update` — no browser restart needed. When it
+ * is inactive the values fall back to the static @import palette.
+ * Pywalfox's palette roles are fed by wallust's pywal.json, which maps
+ * background -> color0, foreground -> color15 and the bright accent -> color10
+ * (Pywalfox dark-mode roles: background=0, text=15, accentPrimary=10). */
+:root,
+#main-window {
+  --wallust-live-bg: var(--lwt-accent-color, var(--wallust-bg));
+  --wallust-live-fg: var(--lwt-text-color, var(--wallust-fg));
+  --wallust-live-accent: var(--lwt-sidebar-highlight-background-color, var(--wallust-accent));
+}
+
+:root,
+#main-window {
+  /* Bright accent: color12 is the vivid pair of color4 in wallust's palette;
+   * falls back to color4 if a future template drops the bright half. */
+  --wallust-accent: var(--wallust-color12, var(--wallust-color4));
+
+  /* ---- Core Zen palette ------------------------------------------------ */
+  --zen-primary-color: var(--wallust-live-accent) !important;
+  --zen-colors-primary: var(--wallust-color0) !important;
+  --zen-colors-secondary: var(--wallust-live-bg) !important;
+  --zen-colors-tertiary: color-mix(in srgb, var(--wallust-color1) 65%, var(--wallust-live-bg)) !important;
+  --zen-colors-border: color-mix(in srgb, var(--wallust-color8) 55%, transparent) !important;
+  --zen-main-browser-background: var(--wallust-live-bg) !important;
+  --zen-main-browser-background-toolbar: var(--wallust-live-bg) !important;
+  --zen-branding-bg: var(--wallust-live-bg) !important;
+  --zen-branding-dark: var(--wallust-live-bg) !important;
+  --zen-branding-paper: color-mix(in srgb, var(--wallust-live-fg) 85%, white) !important;
+  --zen-navigator-toolbox-background: transparent !important;
+  --zen-themed-toolbar-bg-transparent: var(--wallust-live-bg) !important;
+
+  /* ---- Text ------------------------------------------------------------ */
+  --toolbox-textcolor: var(--wallust-live-fg) !important;
+  --lwt-text-color: var(--wallust-live-fg) !important;
+  --toolbar-color: var(--wallust-live-fg) !important;
+
+  /* ---- URL bar ---------------------------------------------------------- */
+  --toolbar-field-background-color: color-mix(in srgb, var(--wallust-color0) 80%, var(--wallust-live-bg)) !important;
+  --toolbar-field-color: var(--wallust-live-fg) !important;
+  --toolbar-field-focus-background-color: color-mix(in srgb, var(--wallust-color0) 60%, black) !important;
+  --toolbar-field-focus-border-color: color-mix(in srgb, var(--wallust-live-accent) 80%, transparent) !important;
+
+  /* ---- Sidebar ----------------------------------------------------------- */
+  --sidebar-background-color: var(--wallust-live-bg) !important;
+  --sidebar-text-color: var(--wallust-live-fg) !important;
+
+  /* ---- Popups / panels ---------------------------------------------------- */
+  --arrowpanel-background: color-mix(in srgb, var(--wallust-color0) 92%, black) !important;
+  --arrowpanel-color: var(--wallust-live-fg) !important;
+  --arrowpanel-border-color: color-mix(in srgb, var(--wallust-live-accent) 35%, transparent) !important;
+  --panel-separator-color: color-mix(in srgb, var(--wallust-color8) 45%, transparent) !important;
+  --zen-dialog-background: color-mix(in srgb, var(--wallust-color0) 92%, black) !important;
+
+  /* ---- Tabs ---------------------------------------------------------------- */
+  --tab-selected-bgcolor: color-mix(in srgb, var(--wallust-live-accent) 28%, var(--wallust-live-bg)) !important;
+  --tab-hover-background-color: color-mix(in srgb, var(--wallust-live-accent) 12%, var(--wallust-live-bg)) !important;
+
+  /* ---- Buttons, icons, focus ---------------------------------------------- */
+  --toolbarbutton-icon-fill: var(--wallust-live-fg) !important;
+  --toolbarbutton-hover-background: color-mix(in srgb, var(--wallust-live-accent) 20%, transparent) !important;
+  --focus-outline-color: color-mix(in srgb, var(--wallust-live-accent) 70%, transparent) !important;
+}
+
+/* ---- Workspace theme override ----------------------------------------------
+ * Zen's Theme Picker (Edit Theme on the sidebar) paints #zen-browser-background
+ * and #zen-toolbar-background with inline gradient styles for
+ * --zen-main-browser-background(-toolbar) and their -old animation variants,
+ * plus --zen-primary-color. Inline declarations beat :root rules, so they must
+ * be re-pinned here, at element level, where !important wins over inline.
+ * --------------------------------------------------------------------------- */
+#zen-browser-background,
+#zen-toolbar-background {
+  --zen-main-browser-background: var(--wallust-live-bg) !important;
+  --zen-main-browser-background-toolbar: var(--wallust-live-bg) !important;
+  --zen-main-browser-background-old: var(--wallust-live-bg) !important;
+  --zen-main-browser-background-toolbar-old: var(--wallust-live-bg) !important;
+  --zen-primary-color: var(--wallust-live-accent) !important;
+}
+
+/* ---- Toolbar: faint accent wash so it isn't flat black -------------------- */
+#navigator-toolbox {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--wallust-live-accent) 7%, var(--wallust-live-bg)),
+    var(--wallust-live-bg) 55%
+  ) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--wallust-live-accent) 25%, transparent) !important;
+}
+
+/* ---- Active tab: accent-tinted card ---------------------------------------- */
+.tab-background[selected] {
+  background: color-mix(in srgb, var(--wallust-live-accent) 28%, var(--wallust-live-bg)) !important;
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--wallust-live-accent) 25%, transparent) !important;
+}
+.tab-background:not([selected]):hover {
+  background: color-mix(in srgb, var(--wallust-live-accent) 12%, var(--wallust-live-bg)) !important;
+}
+
+/* ---- URL bar: accent glow on focus ----------------------------------------- */
+#urlbar[focused="true"] > #urlbar-background {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wallust-live-accent) 60%, transparent),
+              0 0 12px color-mix(in srgb, var(--wallust-live-accent) 20%, transparent) !important;
+}
+
+/* ---- Sidebar: active workspace/tab accent ---------------------------------- */
+#tabbrowser-tabs .tab-icon-image { fill: var(--wallust-live-fg) !important; }
+
+/* ---- Find bar --------------------------------------------------------------- */
+findbar {
+  background: color-mix(in srgb, var(--wallust-color0) 85%, black) !important;
+  border-top: 1px solid color-mix(in srgb, var(--wallust-live-accent) 35%, transparent) !important;
+}
+
+/* ---- Text selection inside the UI ------------------------------------------- */
+::selection {
+  background: color-mix(in srgb, var(--wallust-live-accent) 55%, transparent) !important;
+  color: var(--wallust-live-fg) !important;
+}

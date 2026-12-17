@@ -54,16 +54,55 @@ brightness_down() {
     brightnessctl set "${BRIGHTNESS_STEP}%-"
 }
 
+# --- Media Control ---
+# Mirrors Variables.pickActivePlayer in the quickshell config so the media
+# keys always act on the player shown in the notch widget:
+#   1. Spotify, if it is currently playing
+#   2. the first player that is currently playing
+#   3. Spotify
+#   4. the first player
+pick_active_player() {
+    local players player
+    players=$(playerctl -l 2>/dev/null) || return 1
+    [ -z "$players" ] && return 1
+
+    while IFS= read -r player; do
+        case "$player" in
+            spotify*)
+                [ "$(playerctl -p "$player" status 2>/dev/null)" = "Playing" ] && { echo "$player"; return 0; }
+                ;;
+        esac
+    done <<< "$players"
+
+    while IFS= read -r player; do
+        [ "$(playerctl -p "$player" status 2>/dev/null)" = "Playing" ] && { echo "$player"; return 0; }
+    done <<< "$players"
+
+    while IFS= read -r player; do
+        case "$player" in
+            spotify*) echo "$player"; return 0 ;;
+        esac
+    done <<< "$players"
+
+    echo "$players" | head -1
+}
+
+media_action() {
+    local player
+    player=$(pick_active_player) || return 0
+    playerctl -p "$player" "$1"
+}
+
 next_track() {
-    playerctl --player=spotify,%any next
+    media_action next
 }
 
 prev_track() {
-    playerctl --player=spotify,%any previous
+    media_action previous
 }
 
 play_pause() {
-    playerctl --player=spotify,%any play-pause
+    media_action play-pause
 }
 
 main() {

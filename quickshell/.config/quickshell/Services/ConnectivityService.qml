@@ -28,18 +28,25 @@ Item {
         return false
     }
 
-    onWifiDeviceChanged: console.log("[Connectivity] wifi device:", wifiDevice ? wifiDevice.name : "none")
     onHasEthernetChanged: console.log("[Connectivity] ethernet connected:", hasEthernet)
 
     readonly property bool wifiEnabled: Networking.wifiEnabled
     property bool wifiScanActive: false
 
-    Binding {
-        target: root.wifiDevice
-        property: "scannerEnabled"
-        value: root.wifiEnabled && root.wifiScanActive
-        when: root.wifiDevice !== null
+    // Single owner of scannerEnabled: the Binding element was silently broken
+    // by direct assignments in refreshWifiNetworks(), which could leave the
+    // scanner running after the settings page closed.
+    function syncWifiScanner() {
+        if (root.wifiDevice)
+            root.wifiDevice.scannerEnabled = root.wifiEnabled && root.wifiScanActive
     }
+
+    onWifiDeviceChanged: {
+        console.log("[Connectivity] wifi device:", wifiDevice ? wifiDevice.name : "none")
+        root.syncWifiScanner()
+    }
+    onWifiEnabledChanged: root.syncWifiScanner()
+    onWifiScanActiveChanged: root.syncWifiScanner()
 
     readonly property var connectedWifiNetwork: {
         const dev = wifiDevice
@@ -109,10 +116,7 @@ Item {
         const dev = wifiDevice
         if (!dev || !wifiEnabled) return
         dev.scannerEnabled = false
-        Qt.callLater(() => {
-            if (root.wifiDevice)
-                root.wifiDevice.scannerEnabled = root.wifiEnabled && root.wifiScanActive
-        })
+        Qt.callLater(() => root.syncWifiScanner())
     }
 
     function setWifiEnabled(enabled) {
@@ -185,12 +189,16 @@ Item {
 
     function toggleBluetoothDevice(device, isConnected) {
         if (!device) return
+        if (device.pairing
+                || device.state === BluetoothDeviceState.Connecting
+                || device.state === BluetoothDeviceState.Disconnecting)
+            return
         if (isConnected) device.disconnect()
         else device.connect()
     }
 
     function pairBluetoothDevice(device) {
-        if (!device) return
+        if (!device || device.paired || device.pairing) return
         device.pair()
     }
 }

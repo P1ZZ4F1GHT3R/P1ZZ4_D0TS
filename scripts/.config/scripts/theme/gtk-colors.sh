@@ -16,7 +16,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 # --- Configuration ---
 readonly CONFIG_DIR="$HOME/.config"
-readonly WALLPAPER_FILE="$CONFIG_DIR/waytrogen/wallpaper.txt"
+readonly CACHE_DIR="$HOME/.cache"
+readonly WALLPAPER_FILE="$CONFIG_DIR/wallpaper/wallpaper.txt"
 readonly GTK_VERSIONS=("3.0" "4.0")
 
 # Grab the mode exported by the master script (default to dark if not set)
@@ -167,6 +168,64 @@ update_xsettingsd() {
         log_warn "Failed to update xsettingsd config"
 }
 
+# Rebuild the Colloid themes from the wallust-generated palette
+# (~/.local/share/colloid-src/src/sass/_color-palette-wallust.scss, rendered
+# by wallust before this script runs). Colloid bakes palette colors into its
+# compiled CSS, so without a rebuild GTK apps like Thunar keep showing the
+# colors of whatever wallpaper was active at the last build. Hash-gated so
+# unchanged palettes cost nothing.
+rebuild_colloid_theme() {
+    local -r colloid_src="$HOME/.local/share/colloid-src"
+    local -r palette_file="$colloid_src/src/sass/_color-palette-wallust.scss"
+    local -r hash_file="$HOME/.cache/colloid-wallust.hash"
+    
+    [[ -d "$colloid_src" && -f "$palette_file" ]] || return 0
+    command -v sassc >/dev/null 2>&1 || { log_warn "sassc not found; skipping Colloid rebuild"; return 1; }
+    
+    local new_hash old_hash build_log
+    build_log="$CACHE_DIR/colloid-build.log"
+    new_hash=$(sha256sum "$palette_file" | awk '{print $1}')
+    old_hash=""
+    [[ -f "$hash_file" ]] && old_hash="$(<"$hash_file")"
+    [[ "$new_hash" == "$old_hash" ]] && return 0
+    
+    log_info "Wallust palette changed; rebuilding Colloid GTK themes"
+    if (
+        cd "$colloid_src" || exit 1
+        ./build.sh >"$build_log" 2>&1 &&
+        ./install.sh -t default -c light >>"$build_log" 2>&1 &&
+        ./install.sh -t default -c dark >>"$build_log" 2>&1
+    ); then
+        echo "$new_hash" >"$hash_file"
+        log_success "Colloid themes rebuilt with the wallust palette"
+        live_reload_gtk || restart_thunar
+    else
+        log_warn "Colloid rebuild failed; keeping the previously installed themes"
+        log_warn "Build output saved to $build_log"
+        return 1
+    fi
+}
+
+# Running GTK apps restyle live when org.gnome.desktop.interface gtk-theme
+# changes: on Wayland GTK reads that key through xdg-desktop-portal, which
+# broadcasts SettingChanged to every client — no xsettings daemon needed.
+# A Colloid rebuild keeps the same theme name, so briefly toggle the theme to
+# force the portal to emit a change and make running apps reload the new CSS.
+live_reload_gtk() {
+    command -v gsettings >/dev/null 2>&1 || return 1
+    pgrep -x xdg-desktop-portal-gtk >/dev/null 2>&1 || return 1
+
+    local -r current_theme="$(gsettings get org.gnome.desktop.interface gtk-theme | tr -d "'")"
+    [[ -n "$current_theme" ]] || return 1
+
+    log_info "Nudging GTK theme to live-reload running apps"
+    gsettings set org.gnome.desktop.interface gtk-theme "default" || return 1
+    gsettings set org.gnome.desktop.interface gtk-theme "$current_theme" || {
+        restart_thunar
+        return 1
+    }
+}
+
 main() {
     local current_theme target_theme wallpaper_folder
     
@@ -178,6 +237,12 @@ main() {
     target_theme=$(resolve_theme_name "$wallpaper_folder")
     
     [[ -n "$target_theme" ]] || die "Failed to resolve theme name"
+    
+    # Pick up new palette colors before the possibly-identical theme name
+    # would trigger the early exit below.
+    if ! rebuild_colloid_theme; then
+        log_warn "Continuing with the previously built Colloid themes"
+    fi
     
     # Skip if already using target theme
     if [[ "$current_theme" == "$target_theme" ]]; then

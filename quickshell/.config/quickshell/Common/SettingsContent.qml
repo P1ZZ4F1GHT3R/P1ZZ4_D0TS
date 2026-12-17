@@ -188,7 +188,9 @@ Item {
                         Layout.preferredWidth: Variables.settingsBrandIconSize
                         Layout.preferredHeight: width
                         radius: width / 2
-                        color: Variables.borderColor
+                        color: Variables.iconColor
+
+                        Behavior on color { ColorAnimation { duration: Variables.fadeAnimation } }
 
                         Text {
                             anchors.centerIn: parent
@@ -211,7 +213,8 @@ Item {
                             text: "P1ZZ4_D0TS"
                             font.pixelSize: Variables.fontSize * 0.68
                             font.letterSpacing: 2.0 * Variables.uiScale
-                            color: Variables.borderColor
+                            color: Variables.textColor
+                            opacity: 0.55
                         }
                     }
                 }
@@ -225,13 +228,16 @@ Item {
                     id: categoryButton
                     required property var modelData
                     required property int index
+                    readonly property bool isActive: contentRoot.controller.activeCategory === index
                     Layout.fillWidth: true
                     Layout.preferredHeight: Variables.settingsCategoryHeight
                     radius: Variables.settingsCategoryRadius
-                    color: contentRoot.controller.activeCategory === index ? Variables.backgroundColorUI
-                          : categoryHover.containsMouse ? Variables.iconColor : Variables.uiColor
-                    border.color: categoryHover.containsMouse ? Variables.buttonColor
-                          : contentRoot.controller.activeCategory === index ? Variables.iconColor : Variables.borderColor
+                    color: categoryButton.isActive
+                          ? Variables.backgroundColorUI
+                          : categoryHover.containsMouse ? Qt.lighter(Variables.uiColor, 1.08) : Variables.uiColor
+                    border.color: categoryButton.isActive
+                          ? Variables.iconColor
+                          : categoryHover.containsMouse ? Qt.alpha(Variables.iconColor, 0.55) : Variables.borderColor
                     border.width: Variables.borderWidth
                     activeFocusOnTab: true
 
@@ -249,6 +255,23 @@ Item {
                     }
 
                     Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                    Rectangle {
+                        id: categoryIndicator
+                        visible: categoryButton.isActive
+                        anchors.left: parent.left
+                        anchors.leftMargin: -parent.border.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Variables.settingsCategoryIndicatorSize
+                        height: categoryButton.isActive ? parent.height * 0.42 : 0
+                        radius: width / 2
+                        color: Variables.iconColor
+
+                        Behavior on height {
+                            NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
+                        }
+                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -259,17 +282,19 @@ Item {
                         Text {
                             text: categoryButton.modelData.icon
                             font.pixelSize: Variables.fontSize * 1.15
-                            color: categoryHover.containsMouse && contentRoot.controller.activeCategory !== categoryButton.index
-                                ? Variables.uiColor : Variables.iconColor
+                            color: Variables.iconColor
+
+                            Behavior on color { ColorAnimation { duration: 140 } }
                         }
                         Text {
                             Layout.fillWidth: true
                             text: categoryButton.modelData.name
                             font.pixelSize: Variables.fontSize * 0.85
-                            font.weight: contentRoot.controller.activeCategory === index ? Font.DemiBold : Font.Medium
-                            color: categoryHover.containsMouse && contentRoot.controller.activeCategory !== categoryButton.index
-                                ? Variables.uiColor : Variables.textColor
+                            font.weight: categoryButton.isActive ? Font.DemiBold : Font.Medium
+                            color: Variables.textColor
                             elide: Text.ElideRight
+
+                            Behavior on color { ColorAnimation { duration: 140 } }
                         }
                     }
 
@@ -277,6 +302,7 @@ Item {
                         id: categoryHover
                         anchors.fill: parent
                         hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             contentRoot.controller.selectCategory(categoryButton.index);
                             categoryButton.forceActiveFocus();
@@ -351,11 +377,14 @@ Item {
                     radius: Variables.settingsCardRadius
                     color: settingCard.modelData.type === "wellbeing"
                         ? Variables.uiColor
-                        : (cardMouse.containsMouse ? Variables.iconColor : Variables.backgroundColorUI)
+                        : cardMouse.containsMouse
+                            ? Qt.lighter(Variables.backgroundColorUI, 1.05)
+                            : Variables.backgroundColorUI
                     border.color: settingCard.modelData.type === "wellbeing"
                         ? "transparent"
-                        : ((cardMouse.containsMouse || settingCard.isSearchHighlighted)
-                            ? Variables.buttonColor : Variables.borderColor)
+                        : (settingCard.isSearchHighlighted
+                            ? Variables.iconColor
+                            : cardMouse.containsMouse ? Qt.alpha(Variables.iconColor, 0.55) : Variables.borderColor)
                     border.width: settingCard.modelData.type === "wellbeing"
                         ? 0
                         : (settingCard.isSearchHighlighted ? Variables.borderWidth * 1.5 : Variables.borderWidth)
@@ -370,26 +399,33 @@ Item {
                         acceptedButtons: Qt.NoButton
                     }
 
-                    SettingsToggle {
+                    Loader {
                         anchors.fill: parent
                         anchors.leftMargin: Variables.settingsCardPadding
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        visible: settingCard.modelData.type === "toggle"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "toggle"
+                        sourceComponent: SettingsToggle {
+                            anchors.fill: parent
                         label: settingCard.modelData.label
                         description: settingCard.modelData.description
                         checkedState: Boolean(Variables[settingCard.modelData.key])
                         onValueChanged: value => contentRoot.controller.setSetting(settingCard.modelData.key, value)
+                        }
                     }
 
-                    SettingsSlider {
+                    Loader {
                         anchors.fill: parent
                         anchors.leftMargin: Variables.settingsCardPadding
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        visible: settingCard.modelData.type === "slider"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "slider"
+                        sourceComponent: SettingsSlider {
+                            anchors.fill: parent
                         label: settingCard.modelData.label
                         description: settingCard.modelData.description
                         fromValue: settingCard.modelData.min
@@ -398,29 +434,37 @@ Item {
                         valueSuffix: settingCard.modelData.suffix || ""
                         sliderValue: Number(Variables[settingCard.modelData.key])
                         onValueChanged: value => contentRoot.controller.setSetting(settingCard.modelData.key, value)
+                        }
                     }
 
-                    SettingsInput {
+                    Loader {
                         anchors.fill: parent
                         anchors.leftMargin: Variables.settingsCardPadding
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        visible: settingCard.modelData.type === "input"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "input"
+                        sourceComponent: SettingsInput {
+                            anchors.fill: parent
                         label: settingCard.modelData.label
                         description: settingCard.modelData.description
                         textValue: contentRoot.controller.settingValue(settingCard.modelData.key)
                         hexColor: Boolean(settingCard.modelData.hexColor)
                         onValueChanged: value => contentRoot.controller.setSetting(settingCard.modelData.key, value)
+                        }
                     }
 
-                    SettingsChoice {
+                    Loader {
                         anchors.fill: parent
                         anchors.leftMargin: Variables.settingsCardPadding
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        visible: settingCard.modelData.type === "choice"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "choice"
+                        sourceComponent: SettingsChoice {
+                            anchors.fill: parent
                         label: settingCard.modelData.label
                         description: settingCard.modelData.description
                         currentValue: contentRoot.controller.settingValue(settingCard.modelData.key)
@@ -430,42 +474,63 @@ Item {
                             ? Variables.colorFromSource(contentRoot.controller.settingValue(settingCard.modelData.key))
                             : "transparent"
                         onValueChanged: value => contentRoot.controller.setSetting(settingCard.modelData.key, value)
+                        }
                     }
 
-                    SettingsPresetManager {
+                    Loader {
                         anchors.fill: parent
                         anchors.leftMargin: Variables.settingsCardPadding
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        visible: settingCard.modelData.type === "presetManager"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "presetManager"
+                        sourceComponent: SettingsPresetManager {
+                            anchors.fill: parent
                         label: settingCard.modelData.label || ""
                         description: settingCard.modelData.description || ""
+                        }
                     }
 
-                    SettingsProfilePicture {
+                    Loader {
                         anchors.fill: parent
                         anchors.margins: Variables.settingsCardPadding
-                        visible: settingCard.modelData.type === "profilePicture"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "profilePicture"
+                        sourceComponent: SettingsProfilePicture {
+                            anchors.fill: parent
                         label: settingCard.modelData.label || ""
                         description: settingCard.modelData.description || ""
+                        }
                     }
 
-                    SettingsConnectivity {
+                    Loader {
                         anchors.fill: parent
                         anchors.margins: Variables.settingsCardPadding
-                        visible: settingCard.modelData.type === "connectivity"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "connectivity"
+                        sourceComponent: SettingsConnectivity {
+                            anchors.fill: parent
+                        }
                     }
 
-                    SettingsActivation {
+                    Loader {
                         anchors.fill: parent
                         anchors.margins: Variables.settingsCardPadding
-                        visible: settingCard.modelData.type === "activation"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "activation"
+                        sourceComponent: SettingsActivation {
+                            anchors.fill: parent
+                        }
                     }
 
-                    SettingsWellbeing {
+                    Loader {
                         anchors.fill: parent
-                        visible: settingCard.modelData.type === "wellbeing"
+                        // One control type per card: only the matching one is instantiated.
+                        active: settingCard.modelData.type === "wellbeing"
+                        sourceComponent: SettingsWellbeing {
+                            anchors.fill: parent
+                        }
                     }
 
                     Rectangle {
@@ -511,6 +576,7 @@ Item {
                             id: resetMouse
                             anchors.fill: parent
                             hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 if (!resetButton.isDefault)
                                     contentRoot.controller.resetSetting(settingCard.modelData.key);

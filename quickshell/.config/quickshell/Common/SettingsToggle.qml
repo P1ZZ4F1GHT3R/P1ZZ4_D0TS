@@ -48,35 +48,58 @@ RowLayout {
             }
         }
 
+        TapHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
+
         SettingsToolTip {
             visible: control.hovered && !control.activeFocus
             text: "Turn " + root.label + " " + (control.checked ? "off" : "on") + ". " + root.description
         }
 
         indicator: Rectangle {
+            id: track
             implicitWidth: Variables.settingsToggleTrackWidth
             implicitHeight: Variables.settingsToggleTrackHeight
             x: control.leftPadding
             y: parent.height / 2 - height / 2
             radius: height / 2
-            color: control.checked ? Variables.iconColor : Variables.uiColor
-            border.color: Variables.borderColor
+            color: control.checked ? Variables.iconColor
+                : control.hovered ? Qt.lighter(Variables.backgroundColorUI, 1.08) : Variables.backgroundColorUI
+            border.color: control.checked ? Variables.iconColor
+                : control.hovered ? Variables.iconColor : Variables.borderColor
             border.width: Variables.borderWidth
 
-            Behavior on color {
-                ColorAnimation { duration: Variables.fadeAnimation }
-            }
+            Behavior on color { ColorAnimation { duration: Variables.fadeAnimation } }
+            Behavior on border.color { ColorAnimation { duration: Variables.fadeAnimation } }
 
             Rectangle {
-                x: control.checked ? parent.width - width - Variables.settingsToggleHandleInset : Variables.settingsToggleHandleInset
-                y: (parent.height - height) / 2
-                width: Variables.settingsToggleHandleSize
-                height: Variables.settingsToggleHandleSize
+                id: knob
+                property real knobSize: Variables.settingsToggleHandleSize
+                x: control.checked
+                    ? parent.width - knob.knobSize - Variables.settingsToggleHandleInset
+                    : Variables.settingsToggleHandleInset
+                y: (parent.height - knob.knobSize) / 2
+                width: knob.knobSize
+                height: knob.knobSize
                 radius: width / 2
-                color: control.checked ? Variables.uiColor : Variables.textColor
+                color: control.checked ? Variables.backgroundColorUI : Variables.textColor
+                scale: control.pressed ? 0.86 : 1.0
 
                 Behavior on x {
-                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                    NumberAnimation {
+                        duration: 220
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 1.25
+                    }
+                }
+                Behavior on color { ColorAnimation { duration: Variables.fadeAnimation } }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: control.pressed ? 90 : 220
+                        easing.type: control.pressed ? Easing.OutCubic : Easing.OutBack
+                        easing.overshoot: 1.6
+                    }
                 }
             }
         }

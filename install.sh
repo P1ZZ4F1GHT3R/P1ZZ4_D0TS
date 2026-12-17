@@ -188,13 +188,19 @@ BASE_PACKAGES=(
 )
 PACMAN_PACKAGES=(
     bash zsh thunar fastfetch yazi btop ghostty awww vscodium
-    sddm python python-pip zen-browser quickshell qt6ct noto-fonts
-    imagemagick hyprpm nwg-displays nwg-look brightnessctl power-profiles-daemon
-    ttf-dejavu-nerd fzf pkgfile
+    sddm python python-pip quickshell qt6ct noto-fonts
+    imagemagick hyprland hyprlock hypridle hyprpicker nwg-displays nwg-look
+    brightnessctl power-profiles-daemon ttf-dejavu-nerd fzf pkgfile
+    xdg-desktop-portal-hyprland jq playerctl pamixer wl-clipboard
+    grim slurp cliphist ffmpeg cava rofi starship thefuck
+    pipewire pipewire-pulse wireplumber networkmanager bluez bluez-utils
+    udiskie easyeffects gnome-keyring
 )
 AUR_PACKAGES=(
     wallust sunsetr ttf-material-symbols-variable-git
     waybound pipes-rs papirus-icon-theme fd
+    polkit-gnome vicinae
+    zen-browser-bin python-pywalfox
 )
 
 cleanup_temp_dirs() {
@@ -774,6 +780,23 @@ if mkdir -p "$HOME/.config/wallpaper"; then
 else
     error "Could not create ~/.config/wallpaper."
     record_step_failure "Creating ~/.config/wallpaper" 1
+fi
+
+header "Zen Browser styling"
+if command -v zen-browser >/dev/null 2>&1; then
+    run_step "Linking Zen chrome files into the default profile" \
+        "$SCRIPTS_DIR/system/zen-setup.sh" || true
+else
+    info "zen-browser is not installed; skipping Zen styling setup."
+fi
+
+# Pywalfox needs its native messaging host registered inside Zen's config
+# directory (not ~/.mozilla) so the browser extension can talk to the daemon.
+if command -v pywalfox >/dev/null 2>&1 && command -v zen-browser >/dev/null 2>&1; then
+    run_step "Registering the Pywalfox native messaging host for Zen" \
+        pywalfox install --manifest-path "$HOME/.config/zen/native-messaging-hosts" || true
+else
+    info "pywalfox or zen-browser missing; skipping native messaging host registration."
 fi
 
 show_failure_summary

@@ -9,17 +9,7 @@ import "../"
 Item {
     id: root
 
-    readonly property var activePlayer: {
-        const players = Mpris.players.values
-        for (let i = 0; i < players.length; i++) {
-            const player = players[i]
-            const identity = String(player.identity || "").toLowerCase()
-            const desktopEntry = String(player.desktopEntry || "").toLowerCase()
-            if (identity === "spotify" || desktopEntry === "spotify")
-                return player
-        }
-        return null
-    }
+    readonly property var activePlayer: Variables.pickActivePlayer(Mpris.players.values)
 
     readonly property bool shouldRun: activePlayer !== null
         && activePlayer.isPlaying

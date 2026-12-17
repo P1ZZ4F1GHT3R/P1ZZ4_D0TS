@@ -15,11 +15,70 @@ Item {
     readonly property real expandedWidth: Variables.width * 12
     readonly property real contentHeight: notifLayout.implicitHeight + (Variables.spacing * 2) + progressBarTrack.height
 
+    readonly property int urgencyLevel: {
+        if (!notification || notification.urgency === undefined)
+            return 1
+        const value = Number(notification.urgency)
+        return value >= 0 && value <= 2 ? value : 1
+    }
+    readonly property color urgencyColor: urgencyLevel === 2
+        ? Variables.buttonColor
+        : (urgencyLevel === 0 ? Variables.borderColor : Variables.iconColor)
+
+    readonly property int hoverAnimDuration: Math.round(Variables.activeDurationUI * 0.5)
+
     implicitWidth: expanded ? expandedWidth : collapsedWidth
     implicitHeight: expanded
         ? Math.max(Variables.height * 5, contentHeight)
         : Math.max(Variables.height * 4, contentHeight)
     Layout.fillWidth: expanded
+
+    Behavior on implicitWidth {
+        NumberAnimation {
+            duration: root.expanded
+                ? Variables.activeDurationUI
+                : Variables.activeDurationUI * 0.8
+            easing.type: Variables.activeAnimationUI
+            easing.overshoot: root.expanded ? 1.15 : 0.85
+        }
+    }
+
+    Behavior on implicitHeight {
+        NumberAnimation {
+            duration: root.expanded
+                ? Variables.activeDurationUI * 0.8
+                : Variables.activeDurationUI
+            easing.type: Variables.activeAnimationUI
+            easing.overshoot: root.expanded ? 1.15 : 0.85
+        }
+    }
+
+    function appInitial() {
+        const app = daemon && notification ? daemon.notificationApp(notification) : ""
+        return app.length > 0 ? app.charAt(0).toUpperCase() : "?"
+    }
+
+    SequentialAnimation {
+        id: popAnim
+
+        running: false
+        NumberAnimation {
+            target: notifLayout
+            property: "scale"
+            from: 1.0
+            to: 0.92
+            duration: Math.round(Variables.fadeAnimation * 0.3)
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: notifLayout
+            property: "scale"
+            from: 0.92
+            to: 1.0
+            duration: Math.round(Variables.activeDurationUI * 0.55)
+            easing.type: Variables.activeAnimationUI
+        }
+    }
 
     Connections {
         target: Variables
@@ -40,6 +99,7 @@ Item {
             if (Variables.notifWidget && !root.expanded) {
                 progressAnim.restart()
             }
+            popAnim.restart()
         }
 
         function onNotificationClosed() {
@@ -58,6 +118,7 @@ Item {
         anchors.bottom: progressBarTrack.top
         anchors.margins: Variables.spacing
         spacing: Variables.spacing
+        transformOrigin: Item.Center
         opacity: !Variables.notifWidget ? 0.0 : 1.0
 
         Behavior on opacity {
@@ -66,6 +127,8 @@ Item {
 
         ClippingWrapperRectangle {
             readonly property real iconSize: Math.max(Variables.fontSize * 2.4, Variables.height * 2)
+            readonly property bool hasImage: notification && daemon
+                && daemon.notificationImage(notification) !== ""
 
             Layout.preferredWidth: iconSize
             Layout.preferredHeight: iconSize
@@ -74,7 +137,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             radius: Variables.imgRadius
             color: Colors.color1
-            visible: notification && daemon && daemon.notificationImage(notification) !== ""
+            visible: hasImage
 
             Image {
                 anchors.fill: parent
@@ -84,26 +147,76 @@ Item {
             }
         }
 
+        Rectangle {
+            readonly property real iconSize: Math.max(Variables.fontSize * 2.4, Variables.height * 2)
+            readonly property bool hasImage: notification && daemon
+                && daemon.notificationImage(notification) !== ""
+
+            Layout.preferredWidth: iconSize
+            Layout.preferredHeight: iconSize
+            Layout.minimumWidth: iconSize
+            Layout.minimumHeight: iconSize
+            Layout.alignment: Qt.AlignVCenter
+            radius: width / 2
+            color: Variables.iconColor
+            visible: notification && !hasImage
+
+            Text {
+                anchors.centerIn: parent
+                color: Variables.uiColor
+                font.pixelSize: Variables.fontSize * 1.2
+                font.bold: true
+                text: root.appInitial()
+            }
+        }
+
         ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             spacing: Variables.spacing / 2
             clip: true
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                color: Variables.textColor
-                elide: Text.ElideRight
-                font.bold: true
-                font.pixelSize: Variables.fontSize
-                text: notification && daemon
-                    ? daemon.notificationApp(notification) + " - " + daemon.notificationTitle(notification)
-                    : ""
+                spacing: Variables.spacing * 0.4
+
+                Text {
+                    color: root.urgencyLevel === 2 ? root.urgencyColor : Variables.iconColor
+                    elide: Text.ElideRight
+                    font.pixelSize: Variables.fontSize * 0.78
+                    font.bold: true
+                    font.letterSpacing: Variables.fontSize * 0.04
+                    text: notification && daemon ? daemon.notificationApp(notification).toUpperCase() : ""
+                }
+
+                Text {
+                    color: Variables.textColor
+                    opacity: 0.4
+                    font.pixelSize: Variables.fontSize * 0.78
+                    text: notification && daemon ? "·" : ""
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    color: Variables.textColor
+                    elide: Text.ElideRight
+                    font.bold: true
+                    font.pixelSize: Variables.fontSize
+                    text: notification && daemon ? daemon.notificationTitle(notification) : ""
+                }
+
+                Text {
+                    color: Variables.textColor
+                    opacity: 0.6
+                    font.pixelSize: Variables.fontSize * 0.78
+                    text: notification && daemon ? daemon.notificationTime(notification) : ""
+                }
             }
 
             Text {
                 Layout.fillWidth: true
                 color: Variables.textColor
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap
                 maximumLineCount: root.expanded ? 3 : 2
@@ -125,11 +238,22 @@ Item {
 
                         readonly property var action: notification.actions[index]
 
-                        Layout.preferredHeight: Math.max(Variables.height * 1.4, Variables.fontSize * 1.6)
+                        Layout.preferredHeight: Variables.circleHeight
                         Layout.fillWidth: true
-                        radius: Variables.barRadius
-                        color: Variables.buttonColor
-                        opacity: actionMouse.containsMouse ? 0.85 : 1
+                        radius: height / 2
+                        color: actionMouse.containsMouse ? Variables.iconColor : Variables.buttonColor
+                        border.color: actionMouse.containsMouse ? Variables.buttonColor : Variables.borderColor
+                        border.width: Variables.borderWidth
+                        scale: actionMouse.pressed ? 0.95 : 1.0
+
+                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Behavior on border.color { ColorAnimation { duration: 140 } }
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 120
+                                easing.type: Easing.OutCubic
+                            }
+                        }
 
                         Text {
                             anchors.fill: parent
@@ -137,11 +261,13 @@ Item {
                             anchors.rightMargin: Variables.notificationActionMargin
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: Variables.textColor
+                            color: actionMouse.containsMouse ? Variables.uiColor : Variables.textColor
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.pixelSize: Variables.fontSize / 1.3
                             text: actionButton.action ? actionButton.action.text : ""
+
+                            Behavior on color { ColorAnimation { duration: 140 } }
                         }
 
                         MouseArea {
@@ -163,19 +289,29 @@ Item {
             Layout.minimumWidth: Variables.circleWidth
             Layout.minimumHeight: Variables.circleHeight
             Layout.alignment: Qt.AlignTop
-            radius: Variables.circleRadius
-            color: Variables.buttonColor
-            opacity: closeMouse.containsMouse ? 0.85 : 1
-            visible: root.expanded
+            radius: width / 2
+            color: closeMouse.containsMouse ? Variables.iconColor : Variables.backgroundColorUI
+            border.color: closeMouse.containsMouse ? Variables.buttonColor : Variables.borderColor
+            border.width: Variables.borderWidth
+            scale: closeMouse.pressed ? 0.9 : (closeMouse.containsMouse ? 1.08 : 1.0)
+
+            Behavior on color { ColorAnimation { duration: 140 } }
+            Behavior on border.color { ColorAnimation { duration: 140 } }
+            Behavior on scale {
+                NumberAnimation {
+                    duration: root.hoverAnimDuration
+                    easing.type: Variables.activeAnimationUI
+                }
+            }
 
             Text {
-                anchors.fill: parent
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                color: Variables.textColor
-                font.pixelSize: Variables.fontSize * 0.85
+                anchors.centerIn: parent
+                color: closeMouse.containsMouse ? Variables.uiColor : Variables.textColor
+                font.pixelSize: Variables.fontSize * 0.78
                 font.bold: true
-                text: "X"
+                text: "✕"
+
+                Behavior on color { ColorAnimation { duration: 140 } }
             }
 
             MouseArea {
@@ -203,8 +339,10 @@ Item {
             id: progressBarFill
 
             height: parent.height
-            color: Variables.textColor
+            color: root.urgencyLevel === 2 ? root.urgencyColor : Variables.textColor
             radius: height / 2
+
+            Behavior on color { ColorAnimation { duration: 140 } }
         }
 
         NumberAnimation {

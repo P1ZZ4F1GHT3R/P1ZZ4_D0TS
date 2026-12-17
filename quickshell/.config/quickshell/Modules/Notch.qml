@@ -37,7 +37,7 @@ Rectangle {
         ? 0
         : (Variables.settingsOpen
             ? Math.min(Variables.settingsHeaderWidth, availableHeaderWidth)
-            : notch.implicitWidth + Variables.width)
+            : notch.implicitWidth + (Variables.expandedState ? Variables.rightMargin * 2 : Variables.width))
     bottomLeftRadius: Variables.radius
     bottomRightRadius: Variables.radius
     color: Variables.uiColor
@@ -47,16 +47,7 @@ Rectangle {
     property var notifServer
     property bool enablePowerMenuIpc: true
 
-    property var activePlayer: {
-        let players = Mpris.players.values;
-        for (let i = 0; i < players.length; i++) {
-            let p = players[i];
-            if (p.identity.toLowerCase() === "spotify" || p.desktopEntry.toLowerCase() === "spotify") {
-                return p;
-            }
-        }
-        return null;
-    }
+    property var activePlayer: Variables.pickActivePlayer(Mpris.players.values)
 
     Process {
         id: recChecker

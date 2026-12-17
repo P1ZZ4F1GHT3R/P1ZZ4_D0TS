@@ -3,6 +3,7 @@
 
 import argparse
 import datetime
+import fcntl
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import IO
 
 SYSTEM_STATES = {"Desktop", "Locked", "Quickshell", "Unknown"}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -667,7 +669,73 @@ def load_config(path: Path, cached_mtime: list[float | None], cached_cfg: dict) 
     return cached_cfg
 
 
+def _pid_is_tracker(pid: int) -> bool:
+    try:
+        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return False
+    text = cmdline.decode("utf-8", "replace").replace("\0", " ")
+    return "screentime.py" in text and "track" in text
+
+
+def acquire_tracker_lock(run_dir: Path) -> IO[str] | None:
+    """Single-instance guard for the tracker daemon.
+
+    Quickshell does not kill Process children on reload, so every shell
+    reload used to orphan the old tracker and start a duplicate writing
+    to the same DB. The lock file holds the holder's PID; on conflict the
+    previous tracker is SIGTERMed (its finally block flushes the buffer)
+    and the lock is taken over. flock is released automatically when the
+    holder dies, so stale locks are impossible.
+    """
+    run_dir.mkdir(parents=True, exist_ok=True)
+    lock_file = run_dir / "tracker.lock"
+    handle = open(lock_file, "a+")
+    deadline = time.monotonic() + 10.0
+    while True:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            handle.seek(0)
+            content = handle.read().strip()
+            holder_pid = int(content) if content.isdigit() else 0
+            if holder_pid and holder_pid != os.getpid() and _pid_is_tracker(holder_pid):
+                try:
+                    os.kill(holder_pid, signal.SIGTERM)
+                except OSError:
+                    pass
+            else:
+                # Lock held by an unrecognized or recycled PID: never kill blindly.
+                handle.close()
+                return None
+            if time.monotonic() >= deadline:
+                if holder_pid and _pid_is_tracker(holder_pid):
+                    try:
+                        os.kill(holder_pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    time.sleep(0.2)
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except OSError:
+                        pass
+                handle.close()
+                return None
+            time.sleep(0.25)
+    handle.seek(0)
+    handle.truncate()
+    handle.write(str(os.getpid()))
+    handle.flush()
+    return handle
+
+
 def cmd_track(state_dir: Path, run_dir: Path) -> int:
+    lock_handle = acquire_tracker_lock(run_dir)
+    if lock_handle is None:
+        print("screentime: tracker lock unavailable, another instance owns it", file=sys.stderr)
+        return 0
     migrate_legacy_db(state_dir)
     conn = open_db(state_dir / "focustime.db")
     state_file = run_dir / "focustime_state.json"
@@ -778,6 +846,7 @@ def cmd_track(state_dir: Path, run_dir: Path) -> int:
         tracker.write_state()
         hypr.close()
         conn.close()
+        lock_handle.close()
     return 0
 
 

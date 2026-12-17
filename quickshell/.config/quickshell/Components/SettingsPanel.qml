@@ -148,6 +148,7 @@ Item {
     property var mediaSettings: [
         { key: "lockScreenMpris", label: "Lockscreen media", description: "Keep playback controls available while locked.", type: "toggle" },
         { key: "enableLyrics", label: "Synced lyrics", description: "Show lyrics in the expanded media widget.", type: "toggle" },
+        { key: "mediaShowTime", label: "Media timestamps", description: "Show elapsed and total time in the expanded media widget.", type: "toggle" },
         { key: "wallpaperPreviewEnabled", label: "Live wallpaper preview", description: "Preview a selected wallpaper before applying it.", type: "toggle" },
         { key: "wallpaperAutoShuffleEnabled", label: "Auto-rotate wallpaper", description: "Automatically apply a random wallpaper on a timer.", type: "toggle" },
         { key: "wallpaperAutoShuffleInterval", label: "Rotation interval", description: "How often a new random wallpaper is applied.", type: "slider", min: 1, max: 240, factor: 60, suffix: " min" },
@@ -195,7 +196,7 @@ Item {
     ]
 
     property var activationSettings: [
-        { type: "activation", height: Variables.settingsActivationHeight + Variables.settingsCardPadding * 2 },
+        { type: "activation", fillHeight: true },
     ]
 
     property var categories: [

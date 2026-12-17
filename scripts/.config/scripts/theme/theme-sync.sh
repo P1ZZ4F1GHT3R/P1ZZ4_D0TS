@@ -209,27 +209,34 @@ execute_wallust_generation() {
     # Set defaults
     local mode="dark"
     local palette="dark16"
-    
+
     # If the image is mostly bright (adjust the 60 threshold to your liking), go light!
     if (( luminance > 70 )); then
         mode="light"
         palette="light16"
     fi
-    
+
     log_info "Wallpaper luminance is $luminance. Applying $mode theme."
-    
+
     # Export the mode as an environment variable so your other scripts can read it
     export THEME_MODE="$mode"
-    
+
     # Cache the mode so Quickshell can grab it via IPC or a file read if needed
     echo "$mode" > "$CACHE_DIR/theme-mode.txt"
     # --------------------------------
-    
+
     # Run wallust, passing the dynamic palette flag
     if ! wallust run "$abs_wallpaper" --palette "$palette" --dynamic-threshold 2>/dev/null; then
         die "Wallust theme generation failed for: $abs_wallpaper"
     fi
-    
+
+    # Export the detected light/dark mode into the Zen palette file so
+    # userContent.css can set color-scheme on web pages to match.
+    local zen_palette="$CACHE_DIR/wallust/zen-colors.css"
+    if [[ -f "$zen_palette" ]]; then
+        printf '\n:root { --wallust-scheme: %s; }\n' "$mode" >>"$zen_palette"
+    fi
+
     log_success "Wallust theme generation completed ($mode mode)"
 }
 
@@ -244,16 +251,36 @@ execute_ghostty_update() {
     log_success "Ghostty color update completed"
 }
 
+# Activate the wallust-generated KDE color scheme. plasma-apply-colorscheme
+# writes kdeglobals and broadcasts the KConfig DBus notify, which live-reloads
+# the palette in every running Qt/KDE app (Dolphin included) — no restart
+# needed, even without a full Plasma session.
+execute_kde_theme_update() {
+    if ! command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+        log_info "plasma-apply-colorscheme not found, skipping KDE color scheme update"
+        return 0
+    fi
+
+    log_debug "Applying Wallust color scheme to KDE apps"
+    if ! plasma-apply-colorscheme Wallust >/dev/null 2>&1; then
+        log_warn "Failed to apply the Wallust KDE color scheme"
+        return 1
+    fi
+
+    log_success "KDE color scheme updated (running apps reloaded live)"
+}
+
 execute_theme_scripts() {
     local -r wallpaper="$1"
-    
+
     log_info "Executing theme update scripts"
-    
+
     # Execute scripts in order
     execute_wallust_generation "$wallpaper"
     execute_gtk_theme_update
     execute_ghostty_update
-    
+    execute_kde_theme_update
+
     log_success "All theme scripts executed successfully"
 }
 
@@ -297,6 +324,17 @@ vicinae_update(){
         fi
 }
 
+reload_zen() {
+    log_debug 'Pushing new colors to Zen Browser via Pywalfox'
+    if command -v pywalfox >/dev/null 2>&1; then
+        # The daemon only runs while the browser is open; without the
+        # timeout a closed browser would hang the whole theme sync.
+        timeout 5 pywalfox "${THEME_MODE:-dark}" >/dev/null 2>&1 || true
+        timeout 5 pywalfox update >/dev/null 2>&1 || log_info 'Pywalfox daemon not reachable (is Zen running with the extension enabled?)'
+        log_success 'Zen Browser colors updated'
+    fi
+}
+
 reload_quickshell() {
     log_debug "Pushing new colors to Quickshell via IPC"
     
@@ -332,6 +370,7 @@ reload_system_components() {
     #`reload_ghostty
     vicinae_update
     reload_quickshell
+    reload_zen
     
     log_success "All system components reloaded successfully"
 }

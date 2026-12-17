@@ -256,7 +256,27 @@ Rectangle {
 
     Process {
         id: clipboardFetcher
-        command: ["bash", "-c", "cliphist list | head -n 50"]
+        // Decodes binary clipboard entries (images) into cached thumbnails under
+        // ~/.cache/clipthumbs, then emits each entry as either
+        // "<id>\t<preview>" or "<id>\t<preview>\t<thumbnail path>".
+        command: ["bash", "-c",
+            "mkdir -p \"$HOME/.cache/clipthumbs\"; " +
+            "cliphist list | head -n 50 | while IFS= read -r line; do " +
+                "id=\"${line%%$'\\t'*}\"; " +
+                "rest=\"${line#*$'\\t'}\"; " +
+                "if [[ \"$rest\" == \"[[ binary data\"*\" ]]\" ]]; then " +
+                    "words=($rest); ext=\"${words[-2]}\"; ext=\"$(printf '%s' \"$ext\" | tr -cd 'a-z0-9')\"; " +
+                    "out=\"$HOME/.cache/clipthumbs/$id.$ext\"; " +
+                    "if [ ! -s \"$out\" ]; then printf '%s\\n' \"$line\" | cliphist decode > \"$out\" 2>/dev/null; fi; " +
+                    "if [ -s \"$out\" ]; then " +
+                        "small=\"${out%.*}_s.$ext\"; " +
+                        "if [ ! -s \"$small\" ] && command -v magick >/dev/null 2>&1; then magick \"$out\" -resize 96x96\\> \"$small\" 2>/dev/null; fi; " +
+                        "if [ -s \"$small\" ]; then printf '%s\\t%s\\n' \"$line\" \"$small\"; else printf '%s\\t%s\\n' \"$line\" \"$out\"; fi; " +
+                    "else printf '%s\\n' \"$line\"; fi; " +
+                "else " +
+                    "printf '%s\\n' \"$line\"; " +
+                "fi; " +
+            "done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let lines = this.text.trim().split("\n");
@@ -264,10 +284,31 @@ Rectangle {
                 for (let i = 0; i < lines.length; i++) {
                     let sep = lines[i].indexOf("\t");
                     if (sep !== -1) {
+                        let preview = lines[i].substring(sep + 1);
+                        let thumb = "";
+                        let thumbSep = preview.indexOf("\t");
+                        if (thumbSep !== -1) {
+                            thumb = preview.substring(thumbSep + 1);
+                            preview = preview.substring(0, thumbSep);
+                        }
+
+                        let ext = "";
+                        let isImage = false;
+                        if (thumb !== "") {
+                            isImage = true;
+                            ext = thumb.substring(thumb.lastIndexOf(".") + 1);
+                        }
+
+                        // rawLine must stay exactly "<id>\t<preview>" for cliphist decode
+                        let rawEnd = thumb !== "" ? sep + 1 + thumbSep : lines[i].length;
+
                         parsedCb.push({
                             id: lines[i].substring(0, sep),
-                            text: lines[i].substring(sep + 1),
-                            rawLine: lines[i]
+                            text: preview,
+                            rawLine: lines[i].substring(0, rawEnd),
+                            isImage: isImage,
+                            ext: ext,
+                            thumbnail: thumb
                         });
                     }
                 }
@@ -710,7 +751,8 @@ Rectangle {
             scoredItems = collectMatchingSettings(lowerQuery.trim(), false);
         } else if (root.searchMode === "clipboard") {
             for (let i = 0; i < allClipboard.length; i++) {
-                let text = allClipboard[i].text;
+                let entry = allClipboard[i];
+                let text = entry.isImage ? ("image " + entry.ext) : entry.text;
                 let lowerText = text.toLowerCase();
 
                 if (query.length === 0 || lowerText.includes(lowerQuery)) {
@@ -724,10 +766,10 @@ Rectangle {
                     }
 
                     scoredItems.push({
-                        title: text.replace(/\n/g, " "),
-                        data: allClipboard[i].rawLine,
-                        extra: "",
-                        icon: "edit-paste",
+                        title: entry.isImage ? ("[[ Image (" + entry.ext + ") ]]") : text.replace(/\n/g, " "),
+                        data: entry.rawLine,
+                        extra: entry.ext,
+                        icon: entry.thumbnail || "edit-paste",
                         glyph: "",
                         badge: "",
                         type: "clipboard",
@@ -866,7 +908,13 @@ Rectangle {
             return;
         } else if (type === "clipboard") {
             let safeData = "'" + data.replace(/'/g, "'\\''") + "'";
-            actionProcess.command = ["/bin/bash", "-c", "printf \"%s\\n\" " + safeData + " | cliphist decode | wl-copy"];
+            // extra holds the file extension for image entries, so the clipboard
+            // regains a proper image/* MIME type instead of text
+            if (extra && extra.length > 0) {
+                actionProcess.command = ["/bin/bash", "-c", "printf \"%s\\n\" " + safeData + " | cliphist decode | wl-copy -t image/" + extra];
+            } else {
+                actionProcess.command = ["/bin/bash", "-c", "printf \"%s\\n\" " + safeData + " | cliphist decode | wl-copy"];
+            }
         } else if (type === "file") {
             let safePath = "'" + data.replace(/'/g, "'\\''") + "'";
             actionProcess.command = ["/bin/bash", "-c", "xdg-open " + safePath + " &"];

@@ -58,7 +58,25 @@ ColumnLayout {
         }
     }
 
+    ScriptModel {
+        id: bluetoothModel
+        values: {
+            const adapter = ConnectivityService.btAdapter
+            if (!adapter) return []
+            return adapter.devices.values.slice().sort((a, b) => {
+                if (a.connected !== b.connected) return a.connected ? -1 : 1
+                if (a.pairing !== b.pairing) return a.pairing ? -1 : 1
+                if (a.paired !== b.paired) return a.paired ? -1 : 1
+                const nameA = a.name || a.address || ""
+                const nameB = b.name || b.address || ""
+                return nameA.localeCompare(nameB)
+            })
+        }
+    }
+
     function selectWifi(network) {
+        if (ConnectivityService.wifiBusy)
+            return
         if (network.connected)
             return
         selectedWifiNetwork = network
@@ -81,6 +99,17 @@ ColumnLayout {
             wifiPassword.clear()
             passwordRequired = false
         }
+    }
+
+    function activateBluetoothDevice(device) {
+        if (!device || device.pairing
+                || device.state === BluetoothDeviceState.Connecting
+                || device.state === BluetoothDeviceState.Disconnecting)
+            return
+        if (device.paired)
+            ConnectivityService.toggleBluetoothDevice(device, device.connected)
+        else
+            ConnectivityService.pairBluetoothDevice(device)
     }
 
     Rectangle {
@@ -164,6 +193,7 @@ ColumnLayout {
                 id: wifiRefreshMouse
                 anchors.fill: parent
                 hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 onClicked: ConnectivityService.refreshWifiNetworks()
             }
         }
@@ -185,13 +215,20 @@ ColumnLayout {
             width: ListView.view.width
             height: Variables.settingsPresetListRowHeight
             radius: Variables.settingsInputRadius
-            
-            property bool isConnected: modelData.connected
-            property string networkName: modelData.name || "Hidden Network"
-            property bool isSecured: modelData.security !== WifiSecurityType.Open
-            
-            color: wifiMouse.containsMouse || isConnected ? Variables.iconColor : Variables.uiColor
-            border.color: wifiMouse.containsMouse || isConnected ? Variables.buttonColor : Variables.borderColor
+
+            readonly property bool isConnected: wifiRow.modelData.connected
+            readonly property bool isBusy: wifiRow.modelData.stateChanging
+            property string networkName: wifiRow.modelData.name || "Hidden Network"
+            property bool isSecured: wifiRow.modelData.security !== WifiSecurityType.Open
+
+            color: wifiRow.isConnected
+                ? Variables.iconColor
+                : wifiMouse.containsMouse && !wifiRow.isBusy
+                    ? Qt.lighter(Variables.uiColor, 1.08) : Variables.uiColor
+            border.color: wifiRow.isConnected
+                ? Variables.iconColor
+                : wifiMouse.containsMouse && !wifiRow.isBusy
+                    ? Qt.alpha(Variables.iconColor, 0.55) : Variables.borderColor
             border.width: Variables.borderWidth
             activeFocusOnTab: true
 
@@ -209,9 +246,9 @@ ColumnLayout {
                 spacing: Variables.settingsControlGap
 
                 Text {
-                    text: ""
+                    text: "\uf1eb"
                     font.pixelSize: Variables.fontSize * 0.78
-                    color: wifiMouse.containsMouse || wifiRow.isConnected ? Variables.uiColor : Variables.iconColor
+                    color: wifiRow.isConnected ? Variables.uiColor : Variables.iconColor
                 }
 
                 Text {
@@ -219,21 +256,22 @@ ColumnLayout {
                     text: wifiRow.networkName
                     font.pixelSize: Variables.fontSize * 0.68
                     font.weight: wifiRow.isConnected ? Font.DemiBold : Font.Normal
-                    color: wifiMouse.containsMouse || wifiRow.isConnected ? Variables.uiColor : Variables.textColor
+                    color: wifiRow.isConnected ? Variables.uiColor : Variables.textColor
                     elide: Text.ElideRight
                 }
 
                 Text {
-                    text: wifiRow.isSecured ? "" : ""
+                    text: wifiRow.isSecured ? "\uf023" : "\uf09c"
                     font.pixelSize: Variables.fontSize * 0.58
-                    color: wifiMouse.containsMouse || wifiRow.isConnected ? Variables.uiColor : Variables.textColor
+                    color: wifiRow.isConnected ? Variables.uiColor : Variables.textColor
                     opacity: wifiRow.isSecured ? 1 : 0.42
                 }
 
                 Text {
-                    text: wifiRow.isConnected ? "Connected" : (wifiRow.modelData.stateChanging ? "Connecting…" : Math.round(wifiRow.modelData.signalStrength * 100) + "%")
+                    text: wifiRow.isConnected ? "Connected" : (wifiRow.isBusy ? "Connecting…" : Math.round(wifiRow.modelData.signalStrength * 100) + "%")
                     font.pixelSize: Variables.fontSize * 0.58
-                    color: wifiMouse.containsMouse || wifiRow.isConnected ? Variables.uiColor : Variables.textColor
+                    color: wifiRow.isConnected ? Variables.uiColor : Variables.textColor
+                    opacity: wifiRow.isBusy ? 0.7 : 1
                 }
             }
 
@@ -241,6 +279,7 @@ ColumnLayout {
                 id: wifiMouse
                 anchors.fill: parent
                 hoverEnabled: true
+                cursorShape: wifiRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
                 onClicked: root.selectWifi(wifiRow.modelData)
             }
         }
@@ -288,7 +327,6 @@ ColumnLayout {
         checkedState: ConnectivityService.bluetoothEnabled
         onValueChanged: value => {
             ConnectivityService.setBluetoothEnabled(value)
-            if (value) ConnectivityService.scanBluetooth()
         }
     }
 
@@ -299,7 +337,7 @@ ColumnLayout {
         clip: true
         spacing: Variables.settingsControlTextSpacing
         
-        model: ConnectivityService.btAdapter ? ConnectivityService.btAdapter.devices : null
+        model: bluetoothModel
 
         delegate: Rectangle {
             id: bluetoothRow
@@ -307,18 +345,26 @@ ColumnLayout {
             width: ListView.view.width
             height: Variables.settingsPresetListRowHeight
             radius: Variables.settingsInputRadius
-            
-            color: bluetoothMouse.containsMouse || bluetoothRow.modelData.connected ? Variables.iconColor : Variables.uiColor
-            border.color: bluetoothMouse.containsMouse || bluetoothRow.modelData.connected ? Variables.buttonColor : Variables.borderColor
+
+            readonly property bool isConnected: bluetoothRow.modelData.connected
+            readonly property bool isBusy: bluetoothRow.modelData.pairing
+                || bluetoothRow.modelData.state === BluetoothDeviceState.Connecting
+                || bluetoothRow.modelData.state === BluetoothDeviceState.Disconnecting
+
+            color: bluetoothRow.isConnected
+                ? Variables.iconColor
+                : bluetoothMouse.containsMouse && !bluetoothRow.isBusy
+                    ? Qt.lighter(Variables.uiColor, 1.08) : Variables.uiColor
+            border.color: bluetoothRow.isConnected
+                ? Variables.iconColor
+                : bluetoothMouse.containsMouse && !bluetoothRow.isBusy
+                    ? Qt.alpha(Variables.iconColor, 0.55) : Variables.borderColor
             border.width: Variables.borderWidth
             activeFocusOnTab: true
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-                    if (bluetoothRow.modelData.paired)
-                        ConnectivityService.toggleBluetoothDevice(bluetoothRow.modelData, bluetoothRow.modelData.connected)
-                    else
-                        ConnectivityService.pairBluetoothDevice(bluetoothRow.modelData)
+                    root.activateBluetoothDevice(bluetoothRow.modelData)
                     event.accepted = true
                 }
             }
@@ -330,25 +376,37 @@ ColumnLayout {
                 spacing: Variables.settingsControlGap
 
                 Text {
-                    text: ""
+                    text: "\uf293"
                     font.pixelSize: Variables.fontSize * 0.78
-                    color: bluetoothMouse.containsMouse || bluetoothRow.modelData.connected ? Variables.uiColor : Variables.iconColor
+                    color: bluetoothRow.isConnected ? Variables.uiColor : Variables.iconColor
                 }
 
                 Text {
                     Layout.fillWidth: true
                     text: bluetoothRow.modelData.name || bluetoothRow.modelData.address || "Unknown Device"
                     font.pixelSize: Variables.fontSize * 0.68
-                    font.weight: bluetoothRow.modelData.connected ? Font.DemiBold : Font.Normal
-                    color: bluetoothMouse.containsMouse || bluetoothRow.modelData.connected ? Variables.uiColor : Variables.textColor
+                    font.weight: bluetoothRow.isConnected ? Font.DemiBold : Font.Normal
+                    color: bluetoothRow.isConnected ? Variables.uiColor : Variables.textColor
                     elide: Text.ElideRight
                 }
 
                 Text {
-                    text: bluetoothRow.modelData.connected ? "Connected"
+                    visible: bluetoothRow.modelData.batteryAvailable && bluetoothRow.modelData.battery >= 0
+                    text: Math.round(bluetoothRow.modelData.battery * 100) + "%"
+                    font.pixelSize: Variables.fontSize * 0.58
+                    color: bluetoothRow.isConnected ? Variables.uiColor : Variables.textColor
+                    opacity: 0.78
+                }
+
+                Text {
+                    text: bluetoothRow.modelData.pairing ? "Pairing…"
+                        : bluetoothRow.modelData.state === BluetoothDeviceState.Connecting ? "Connecting…"
+                        : bluetoothRow.modelData.state === BluetoothDeviceState.Disconnecting ? "Disconnecting…"
+                        : bluetoothRow.isConnected ? "Connected"
                         : bluetoothRow.modelData.paired ? "Connect" : "Pair"
                     font.pixelSize: Variables.fontSize * 0.58
-                    color: bluetoothMouse.containsMouse || bluetoothRow.modelData.connected ? Variables.uiColor : Variables.textColor
+                    color: bluetoothRow.isConnected ? Variables.uiColor : Variables.textColor
+                    opacity: bluetoothRow.isBusy ? 0.7 : 1
                 }
             }
 
@@ -356,12 +414,8 @@ ColumnLayout {
                 id: bluetoothMouse
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: {
-                    if (bluetoothRow.modelData.paired)
-                        ConnectivityService.toggleBluetoothDevice(bluetoothRow.modelData, bluetoothRow.modelData.connected)
-                    else
-                        ConnectivityService.pairBluetoothDevice(bluetoothRow.modelData)
-                }
+                cursorShape: bluetoothRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
+                onClicked: root.activateBluetoothDevice(bluetoothRow.modelData)
             }
         }
 

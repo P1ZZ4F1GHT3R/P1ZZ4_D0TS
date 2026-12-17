@@ -57,7 +57,7 @@ QtObject {
     readonly property int wallpaperCardWidth: scaled(300)
     readonly property int wallpaperCardInset: scaled(30)
     readonly property int wallpaperCardMargin: scaled(3)
-    readonly property int musicArtSize: scaled(192)
+    readonly property int musicArtSize: scaled(128)
     readonly property int musicBlurMax: scaled(64)
     readonly property int visualizerGap: scaled(2)
     readonly property int visualizerMinHeight: scaled(2)
@@ -163,6 +163,7 @@ QtObject {
         hoverEnabled: false,
         lockScreenMpris: true,
         enableLyrics: true,
+        mediaShowTime: false,
         wallpaperPreviewEnabled: true,
         wallpaperAutoShuffleEnabled: false,
         wallpaperAutoShuffleInterval: 10 * 60,
@@ -211,6 +212,7 @@ QtObject {
     property bool clickEnabled: !hoverEnabled
     property bool lockScreenMpris: settingDefaults.lockScreenMpris
     property bool enableLyrics: settingDefaults.enableLyrics
+    property bool mediaShowTime: settingDefaults.mediaShowTime
     property bool wallpaperPreviewEnabled: settingDefaults.wallpaperPreviewEnabled
     property bool wallpaperAutoShuffleEnabled: settingDefaults.wallpaperAutoShuffleEnabled
     property int wallpaperAutoShuffleInterval: settingDefaults.wallpaperAutoShuffleInterval
@@ -534,6 +536,31 @@ QtObject {
     property string launcherMode: "apps"
     property string fontFamily: "Noto-Sans"
 
+    // Media player selection: prefer whoever is actually playing, with Spotify
+    // as the preferred default when nothing is playing.
+    function pickActivePlayer(players) {
+        if (!players || players.length === 0)
+            return null
+
+        let spotify = null
+        for (let i = 0; i < players.length; i++) {
+            const player = players[i]
+            const identity = String(player.identity || "").toLowerCase()
+            const desktopEntry = String(player.desktopEntry || "").toLowerCase()
+            if (identity === "spotify" || desktopEntry === "spotify")
+                spotify = player
+        }
+
+        if (spotify && spotify.isPlaying)
+            return spotify
+
+        for (let i = 0; i < players.length; i++)
+            if (players[i].isPlaying)
+                return players[i]
+
+        return spotify || players[0]
+    }
+
     onLauncherModeChanged: {
         if (settingsOpen && launcherMode !== "settings") {
             launcherMode = "settings";
@@ -616,6 +643,7 @@ QtObject {
         property alias hoverEnabled: root.hoverEnabled
         property alias lockScreenMpris: root.lockScreenMpris
         property alias enableLyrics: root.enableLyrics
+        property alias mediaShowTime: root.mediaShowTime
         property alias wallpaperPreviewEnabled: root.wallpaperPreviewEnabled
         property alias wallpaperAutoShuffleEnabled: root.wallpaperAutoShuffleEnabled
         property alias wallpaperAutoShuffleInterval: root.wallpaperAutoShuffleInterval

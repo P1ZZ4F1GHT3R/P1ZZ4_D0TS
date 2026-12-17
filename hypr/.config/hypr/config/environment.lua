@@ -12,7 +12,7 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 -- QT configuration
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
-hl.env("QS_ICON_THEME", "Papirus-Dark")
+hl.env("QS_ICON_THEME", "Colloid-Dark")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 

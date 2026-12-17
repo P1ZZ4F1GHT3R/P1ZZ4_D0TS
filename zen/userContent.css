@@ -1,0 +1,33 @@
+/* Zen Browser page theming driven by wallust.
+ *
+ * Imported into the profile's chrome/ directory as userContent.css and
+ * enabled by the same toolkit.legacyUserProfileCustomizations.stylesheets
+ * pref as userChrome.css. Applies to web pages, not the browser UI.
+ *
+ * Deliberately conservative: native form controls and scrollbars follow
+ * the wallpaper palette via standard, inheritable properties instead of
+ * forcing colors onto every element (which breaks sites).
+ */
+
+@import "wallust-colors.css";
+
+:root {
+  /* Follow the light/dark mode that theme-sync.sh detected for the current
+   * wallpaper. theme-sync appends --wallust-scheme to the palette file;
+   * without it this falls back to dark. */
+  color-scheme: var(--wallust-scheme, dark);
+
+  /* Checkboxes, radios, range sliders, progress bars, <mark>-style hls */
+  accent-color: var(--wallust-accent, var(--wallust-color4));
+}
+
+/* Scrollbars inherit, so this covers every page and scroll container. */
+:root {
+  scrollbar-color: color-mix(in srgb, var(--wallust-color8, #808080) 75%, var(--wallust-fg, #ffffff))
+                   var(--wallust-bg, #1a1a1a);
+}
+
+/* Text selection on pages matches the browser UI selection. */
+::selection {
+  background: color-mix(in srgb, var(--wallust-accent, #808080) 45%, transparent);
+}
