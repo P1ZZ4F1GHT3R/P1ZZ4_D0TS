@@ -98,10 +98,6 @@ RowLayout {
         progressSnap = false
     }
 
-    // Samples the player's reported position and dead-reckons in between, so
-    // players that rarely push position updates (YouTube in a browser) still
-    // get a smoothly advancing progress bar. Large deviations from the
-    // interpolated expectation are treated as seeks and snap immediately.
     function samplePosition() {
         const player = mpris.activePlayer
         if (!player) {
@@ -130,8 +126,6 @@ RowLayout {
 
     readonly property real displayPosition: seeking ? seekPreview : currentPosition
 
-    // Live preview while dragging: updates the shown position without touching
-    // the player. commit=true seeks the player and snaps the bar.
     function seekToRatio(ratio, commit) {
         const player = mpris.activePlayer
         const length = player ? Number(player.length || 0) : 0
@@ -489,7 +483,7 @@ RowLayout {
                                 blurEnabled: true
                                 blurMax: Variables.musicBlurMax
                                 autoPaddingEnabled: false
-                                blur: 0.69 //heh nice
+                                blur: 0.69
                             }
 
                             Rectangle {
@@ -1317,7 +1311,7 @@ RowLayout {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69 //heh nice
+                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69
                                     text: "("
                                     color: Variables.uiColor
                                     font.pixelSize: Variables.fontSize * 2.2
@@ -1326,7 +1320,7 @@ RowLayout {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69 //heh nice
+                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69
                                     text: ""
                                     color: Variables.uiColor
                                     font.pixelSize: Variables.fontSize * 0.9
@@ -1360,7 +1354,7 @@ RowLayout {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69 //heh nice
+                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69
                                     text: ""
                                     color: Variables.uiColor
                                     font.pixelSize: Variables.fontSize * 0.9
@@ -1369,7 +1363,7 @@ RowLayout {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69 //heh nice
+                                    anchors.verticalCenterOffset: -Variables.fontSize * 0.69
                                     text: ")"
                                     color: Variables.uiColor
                                     font.pixelSize: Variables.fontSize * 2.2
@@ -1385,8 +1379,6 @@ RowLayout {
                                 clip: true
                                 model: mpris.lyricsSynced ? mpris.lyricLines.length : 0
                                 interactive: true
-                                // One lyric part fills the whole column at a time;
-                                // scrolling snaps part by part.
                                 highlightRangeMode: ListView.StrictlyEnforceRange
                                 preferredHighlightBegin: 0
                                 preferredHighlightEnd: height
@@ -1394,8 +1386,6 @@ RowLayout {
                                 highlightMoveDuration: Variables.fadeAnimation
                                 highlightMoveVelocity: -1
 
-                                // Follow the player, but never fight the user
-                                // while they are flicking through lines.
                                 Connections {
                                     target: mpris
                                     function onCurrentLyricIndexChanged() {

@@ -23,9 +23,8 @@ Rectangle {
 
     property int scrollSpeed: 250
 
-    // Color sorting & selection state
-    property string sortMode: "random"       // "random" | "color"
-    property string selectedColor: ""        // "" (all) | color option id
+    property string sortMode: "random"
+    property string selectedColor: ""
     property bool colorIndexing: false
     property var colorMetadata: ({})
     property var colorCounts: ({})

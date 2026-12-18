@@ -81,6 +81,7 @@ QtObject {
     readonly property int launcherWidth: scaled(666)
     readonly property int launcherSearchHeight: scaled(64)
     readonly property int launcherExpandedHeight: scaled(400)
+    readonly property int clipboardExtraWidth: scaled(220)
     readonly property int screenTimePopupWidth: scaled(880)
     readonly property int screenTimePopupHeight: scaled(560)
     readonly property var shadowBlur: 1.0

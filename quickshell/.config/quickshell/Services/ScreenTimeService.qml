@@ -21,7 +21,6 @@ Item {
     readonly property string lockMarkerPath: runDir + "/locked"
     readonly property string configFilePath: stateDir + "/config.json"
 
-    // Always-today live summary (for Bar pill & ControlCenter card)
     property int liveTotalSeconds: 0
     property int liveAverageSeconds: 0
     property int liveYesterdaySeconds: 0
@@ -30,7 +29,6 @@ Item {
     property var liveWeekData: []
     property string _lastLiveRaw: ""
 
-    // Popup / detailed view state (for ScreenTimePopup)
     property var selectedDate: new Date()
     property string todayIso: isoDate(new Date())
     readonly property string selectedDateIso: isoDate(selectedDate)
@@ -60,7 +58,6 @@ Item {
     property string peakUsageStr: "N/A"
     property bool loading: false
 
-    // Settings parsed from Variables JSON
     readonly property var appLimits: {
         try {
             const parsed = JSON.parse(Variables.screenTimeAppLimitsJson || "{}");
@@ -409,7 +406,6 @@ Item {
         lockSyncProc.running = true;
     }
 
-    // Background tracking daemon
     Process {
         id: trackerDaemon
         command: ["python3", root.scriptPath, "track", "--db-dir", root.stateDir, "--run-dir", root.runDir]

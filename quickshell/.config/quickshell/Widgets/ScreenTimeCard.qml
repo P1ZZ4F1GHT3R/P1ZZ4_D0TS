@@ -140,7 +140,6 @@ Rectangle {
             }
         }
 
-        // Progress bar (against daily limit if set, otherwise against daily average)
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Variables.scaled(6)
@@ -166,7 +165,6 @@ Rectangle {
             }
         }
 
-        // Top 3 apps mini chips
         RowLayout {
             Layout.fillWidth: true
             spacing: Variables.spacing * 0.45

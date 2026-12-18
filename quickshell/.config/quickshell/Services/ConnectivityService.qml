@@ -33,9 +33,6 @@ Item {
     readonly property bool wifiEnabled: Networking.wifiEnabled
     property bool wifiScanActive: false
 
-    // Single owner of scannerEnabled: the Binding element was silently broken
-    // by direct assignments in refreshWifiNetworks(), which could leave the
-    // scanner running after the settings page closed.
     function syncWifiScanner() {
         if (root.wifiDevice)
             root.wifiDevice.scannerEnabled = root.wifiEnabled && root.wifiScanActive

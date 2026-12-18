@@ -17,7 +17,6 @@ ColumnLayout {
     property int entropyBits: 4096
     readonly property int activationLogLimit: 40
 
-    // "ok": activated, "busy": activation running, "warn": unactivated
     readonly property string statusPhase: activating ? "busy"
         : !Variables.activateLinux ? "ok" : "warn"
     readonly property real progressValue: activating
@@ -178,7 +177,6 @@ ColumnLayout {
         onTriggered: root.entropyBits = 3700 + Math.floor(Math.random() * 500)
     }
 
-    // Terminal on top, filling all the height the controls below don't need.
     Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -308,7 +306,6 @@ ColumnLayout {
         }
     }
 
-    // Status hero: badge, title and subtitle.
     Item {
         id: badgeContainer
         Layout.alignment: Qt.AlignHCenter
@@ -451,7 +448,6 @@ ColumnLayout {
         Behavior on color { ColorAnimation { duration: 140 } }
     }
 
-    // Live telemetry readouts; dimmed to "—" when the daemon is idle.
     RowLayout {
         Layout.fillWidth: true
         spacing: Variables.settingsControlGap
@@ -547,7 +543,6 @@ ColumnLayout {
         }
     }
 
-    // Live banner replaces the licence field while the service runs.
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: Variables.settingsFieldHeight

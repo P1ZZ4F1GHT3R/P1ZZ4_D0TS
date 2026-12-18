@@ -405,7 +405,6 @@ Item {
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "toggle"
                         sourceComponent: SettingsToggle {
                             anchors.fill: parent
@@ -422,7 +421,6 @@ Item {
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "slider"
                         sourceComponent: SettingsSlider {
                             anchors.fill: parent
@@ -443,7 +441,6 @@ Item {
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "input"
                         sourceComponent: SettingsInput {
                             anchors.fill: parent
@@ -461,7 +458,6 @@ Item {
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "choice"
                         sourceComponent: SettingsChoice {
                             anchors.fill: parent
@@ -483,7 +479,6 @@ Item {
                         anchors.topMargin: Variables.settingsCardPadding
                         anchors.bottomMargin: Variables.settingsCardPadding
                         anchors.rightMargin: Variables.settingsCardPadding + Variables.settingsResetButtonSize + Variables.settingsResetButtonMargin
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "presetManager"
                         sourceComponent: SettingsPresetManager {
                             anchors.fill: parent
@@ -495,7 +490,6 @@ Item {
                     Loader {
                         anchors.fill: parent
                         anchors.margins: Variables.settingsCardPadding
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "profilePicture"
                         sourceComponent: SettingsProfilePicture {
                             anchors.fill: parent
@@ -507,7 +501,6 @@ Item {
                     Loader {
                         anchors.fill: parent
                         anchors.margins: Variables.settingsCardPadding
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "connectivity"
                         sourceComponent: SettingsConnectivity {
                             anchors.fill: parent
@@ -517,7 +510,6 @@ Item {
                     Loader {
                         anchors.fill: parent
                         anchors.margins: Variables.settingsCardPadding
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "activation"
                         sourceComponent: SettingsActivation {
                             anchors.fill: parent
@@ -526,7 +518,6 @@ Item {
 
                     Loader {
                         anchors.fill: parent
-                        // One control type per card: only the matching one is instantiated.
                         active: settingCard.modelData.type === "wellbeing"
                         sourceComponent: SettingsWellbeing {
                             anchors.fill: parent

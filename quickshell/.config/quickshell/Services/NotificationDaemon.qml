@@ -12,8 +12,6 @@ Item {
     readonly property alias server: notificationServer
     readonly property var trackedNotifications: notificationServer.trackedNotifications
     readonly property int trackedCount: notificationServer.trackedNotifications.values.length
-    // Capture-tool notifications (screenshots, recordings, OCR, color picker,
-    // lens) show as popups but never pile up in the tray.
     function isCaptureNotification(notification) {
         if (!notification)
             return false
@@ -109,8 +107,6 @@ Item {
 
         var img = String(notification.image || notification.appIcon || "")
 
-        // notify-send -i is not always surfaced by the server, so fall back to
-        // the file path from our own capture script's body text
         if (img === "" && isCaptureNotification(notification)) {
             var match = String(notification.body || "").match(/Saved to (\S+)/)
             if (match)

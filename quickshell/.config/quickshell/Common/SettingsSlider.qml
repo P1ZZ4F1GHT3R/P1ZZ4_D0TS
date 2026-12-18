@@ -31,9 +31,6 @@ RowLayout {
         root.valueChanged(value * root.valueFactor)
     }
 
-    // Keep the slider in sync with external changes (presets, reset button,
-    // another card writing the same setting). Skipped while the user is
-    // dragging or typing so the interaction is never yanked back.
     Connections {
         target: root
         function onSliderValueChanged() {
@@ -68,7 +65,6 @@ RowLayout {
         }
     }
 
-    // While dragging, only move the visual; commit throttled to one-shot per 250 ms
     Timer {
         id: dragCommitTimer
         interval: 250
@@ -182,7 +178,6 @@ RowLayout {
         }
     }
 
-    // Mirror the slider into the field whenever the user is not typing.
     Connections {
         target: slider
         function onValueChanged() {
@@ -223,7 +218,6 @@ RowLayout {
                 Behavior on border.color { ColorAnimation { duration: Variables.fadeAnimation } }
             }
 
-            // Live: every valid keystroke moves the slider and commits the value.
             onTextEdited: {
                 if (text.length === 0)
                     return

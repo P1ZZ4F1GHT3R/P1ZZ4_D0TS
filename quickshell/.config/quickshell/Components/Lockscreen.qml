@@ -110,7 +110,7 @@ Scope {
 
     Timer {
         id: waitTimer
-        interval: 69 //heh nice
+        interval: 69
         repeat: false
         running: false
         onTriggered: {

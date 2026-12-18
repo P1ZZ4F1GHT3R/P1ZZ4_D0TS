@@ -33,6 +33,7 @@ Rectangle {
         ? Math.ceil(resultsModel.count / gridColumns) * gridItemSize
         : resultsModel.count * itemHeight
     readonly property real maxListHeight: Variables.launcherExpandedHeight - baseHeight
+    readonly property real clipboardPaneSize: maxListHeight + Variables.spacing
     readonly property bool searchFocused: searchInput.hasFocus
 
     property bool needsInitialFocus: false
@@ -53,9 +54,13 @@ Rectangle {
         ? wallpaperLoader.item.menuExtensionHeight
         : 0
 
-    implicitWidth: Variables.launcherOpen ? ((Variables.wallpaperPicker || searchMode === "wallpaper") ? Variables.wallpaperPickerWidth : Variables.launcherWidth) : Variables.launcherWidth / 3
+    implicitWidth: Variables.launcherOpen ? ((Variables.wallpaperPicker || searchMode === "wallpaper")
+        ? Variables.wallpaperPickerWidth
+        : (searchMode === "clipboard" ? Variables.launcherWidth + Variables.clipboardExtraWidth : Variables.launcherWidth)
+    ) : Variables.launcherWidth / 3
     implicitHeight: Variables.launcherOpen ? (
         searchMode === "wallpaper" ? baseHeight + Variables.wallpaperPickerHeight + wallpaperExtraHeight :
+        searchMode === "clipboard" ? baseHeight + maxListHeight :
         (searchInput.text.trim().length > 0 || (searchMode !== "apps" && searchMode !== "settings")
             ? baseHeight + Math.min(calculatedListHeight, maxListHeight)
             : baseHeight)
@@ -256,9 +261,6 @@ Rectangle {
 
     Process {
         id: clipboardFetcher
-        // Decodes binary clipboard entries (images) into cached thumbnails under
-        // ~/.cache/clipthumbs, then emits each entry as either
-        // "<id>\t<preview>" or "<id>\t<preview>\t<thumbnail path>".
         command: ["bash", "-c",
             "mkdir -p \"$HOME/.cache/clipthumbs\"; " +
             "cliphist list | head -n 50 | while IFS= read -r line; do " +
@@ -299,7 +301,6 @@ Rectangle {
                             ext = thumb.substring(thumb.lastIndexOf(".") + 1);
                         }
 
-                        // rawLine must stay exactly "<id>\t<preview>" for cliphist decode
                         let rawEnd = thumb !== "" ? sep + 1 + thumbSep : lines[i].length;
 
                         parsedCb.push({
@@ -505,13 +506,15 @@ Rectangle {
                 id: resultsList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.rightMargin: root.searchMode === "clipboard" ? root.clipboardPaneSize + Variables.spacing : 0
+
                 clip: true
                 visible: (searchInput.text.trim().length > 0 || (root.searchMode !== "apps" && root.searchMode !== "settings")) && !root.isGridMode && root.searchMode !== "wallpaper"
                 model: resultsModel
 
                 delegate: Item {
                     width: resultsList.width
-                    height: root.itemHeight
+                    height: root.searchMode === "clipboard" ? Variables.fontSize * 3.4 : root.itemHeight
 
                     Rectangle {
                         anchors.fill: parent
@@ -525,8 +528,11 @@ Rectangle {
                             spacing: Variables.spacing * 2
 
                             Image {
-                                Layout.preferredWidth: Variables.fontSize * 1.5
-                                Layout.preferredHeight: Variables.fontSize * 1.5
+                                readonly property real iconSize: root.searchMode === "clipboard"
+                                    ? Variables.fontSize * 2.4 : Variables.fontSize * 1.5
+
+                                Layout.preferredWidth: iconSize
+                                Layout.preferredHeight: iconSize
                                 Layout.alignment: Qt.AlignVCenter
                                 visible: (model.displayIcon || "") !== "" && (model.displayGlyph || "") === ""
                                 source: model.displayIcon.startsWith("/") ? "file://" + model.displayIcon : (model.displayIcon ? Quickshell.iconPath(model.displayIcon, "help-contents") : "")
@@ -636,6 +642,122 @@ Rectangle {
                 active: true
                 onLoaded: if (visible) item.forceActiveFocus()
                 source: "WallpaperPicker.qml"
+            }
+        }
+
+        Rectangle {
+            id: clipboardDetail
+
+            readonly property var entry: {
+                if (root.searchMode !== "clipboard" || resultsModel.count === 0) return null
+                const idx = Math.max(0, Math.min(resultsList.currentIndex, resultsModel.count - 1))
+                return resultsModel.get(idx)
+            }
+            readonly property bool isImage: Boolean(entry) && String(entry.extraData || "").length > 0
+            readonly property string detailText: entry ? String(entry.displayTitle || "") : ""
+            readonly property int entryPosition: resultsModel.count > 0
+                ? Math.max(0, Math.min(resultsList.currentIndex, resultsModel.count - 1)) + 1 : 0
+
+            visible: root.searchMode === "clipboard"
+            opacity: visible ? 1.0 : 0.0
+
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: Variables.launcherSearchHeight + Variables.spacing
+            anchors.bottom: parent.bottom
+            width: root.clipboardPaneSize
+
+            radius: Variables.radius
+            color: Variables.backgroundColorUI
+            border.color: Variables.borderColor
+            border.width: Variables.borderWidth
+
+            Behavior on opacity {
+                NumberAnimation { duration: Variables.fadeAnimation; easing.type: Easing.OutCubic }
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Variables.borderWidth + Variables.spacing * 1.25
+                spacing: Variables.spacing * 0.75
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Variables.spacing * 0.75
+
+                    Text {
+                        text: clipboardDetail.isImage ? "\uF03E" : "\uF0F6"
+                        color: Variables.iconColor
+                        font.pixelSize: Variables.fontSize * 1.1
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: clipboardDetail.entry
+                            ? (clipboardDetail.isImage
+                                ? "Image (" + (clipboardDetail.entry.extraData || "") + ")"
+                                : "Text")
+                            : "Clipboard"
+                        color: Variables.textColor
+                        font.pixelSize: Variables.fontSize * 0.85
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        visible: clipboardDetail.entryPosition > 0
+                        text: clipboardDetail.entryPosition + " / " + resultsModel.count
+                        color: Variables.textColor
+                        opacity: 0.6
+                        font.pixelSize: Variables.fontSize * 0.78
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: !clipboardDetail.entry
+                        text: searchInput.text.trim().length > 0 ? "No matches" : "Clipboard is empty"
+                        color: Variables.textColor
+                        opacity: 0.55
+                        font.pixelSize: Variables.fontSize * 0.9
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: Variables.spacing * 0.5
+                        visible: clipboardDetail.entry && clipboardDetail.isImage
+                        source: clipboardDetail.entry && clipboardDetail.entry.displayIcon
+                                && clipboardDetail.entry.displayIcon.startsWith("/")
+                            ? "file://" + clipboardDetail.entry.displayIcon.replace(/_s\./, ".")
+                            : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+
+                    Text {
+                        anchors.fill: parent
+                        visible: clipboardDetail.entry && !clipboardDetail.isImage
+                        text: clipboardDetail.detailText
+                        color: Variables.textColor
+                        font.pixelSize: Variables.fontSize * 0.9
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        verticalAlignment: Text.AlignTop
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Enter to paste"
+                    color: Variables.textColor
+                    opacity: 0.45
+                    font.pixelSize: Variables.fontSize * 0.72
+                }
             }
         }
     }
@@ -908,8 +1030,6 @@ Rectangle {
             return;
         } else if (type === "clipboard") {
             let safeData = "'" + data.replace(/'/g, "'\\''") + "'";
-            // extra holds the file extension for image entries, so the clipboard
-            // regains a proper image/* MIME type instead of text
             if (extra && extra.length > 0) {
                 actionProcess.command = ["/bin/bash", "-c", "printf \"%s\\n\" " + safeData + " | cliphist decode | wl-copy -t image/" + extra];
             } else {

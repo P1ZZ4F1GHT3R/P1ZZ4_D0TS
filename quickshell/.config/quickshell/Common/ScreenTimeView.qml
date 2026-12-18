@@ -18,15 +18,14 @@ Item {
         ? Variables.monitor.height
         : Variables.referenceScreenHeight) - (Variables.frameBorderWidth * 4) - (Variables.height * 2)
 
-    property string activeTab: "daily" // "daily" | "weekly" | "limits"
-    property string appPickerMode: ""   // "" | "limit" | "exclude"
+    property string activeTab: "daily"
+    property string appPickerMode: ""
     property string pickerQuery: ""
     property int hoveredHourlySlot: -1
     property int hoveredWeekBar: -1
     property int heatHoverDay: -1
     property int heatHoverHour: -1
 
-    // Smooth transition progress properties (0.0 -> 1.0)
     property real dailyFocus: activeTab === "daily" ? 1.0 : 0.0
     property real weeklyFocus: activeTab === "weekly" ? 1.0 : 0.0
     property real limitsFocus: activeTab === "limits" ? 1.0 : 0.0
@@ -43,7 +42,6 @@ Item {
     Behavior on dateNavFocus { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
     Behavior on pickerFocus { NumberAnimation { duration: 340; easing.type: Easing.OutExpo } }
 
-    // Content-driven Notch dimensions (Notch animates implicitWidth/implicitHeight smoothly)
     readonly property real desiredWidth: {
         if (appPickerMode !== "") return Math.min(Variables.scaled(560), maxAvailW);
         if (activeTab === "limits") return Math.min(Variables.scaled(680), maxAvailW);
@@ -162,7 +160,6 @@ Item {
         }
     }
 
-    // Reusable app icon + monogram fallback badge
     component AppIconBadge: Rectangle {
         id: badgeRoot
         property string iconName: ""
@@ -202,7 +199,6 @@ Item {
         }
     }
 
-    // Reusable tactile circular icon button
     component CircleBtn: Rectangle {
         id: circleBtn
         property string glyph: ""
@@ -256,7 +252,6 @@ Item {
         }
     }
 
-    // Reusable limit stepper (-15m | value | +15m)
     component LimitStepper: RowLayout {
         id: stepper
         property int secondsValue: 0
@@ -317,12 +312,10 @@ Item {
         anchors.margins: viewRoot.embedded ? 0 : Variables.spacing * 0.5
         spacing: Variables.spacing * 0.85
 
-        // HEADER BAR
         RowLayout {
             Layout.fillWidth: true
             spacing: Variables.spacing * 0.75
 
-            // Left: Animated swap between "All Apps" title and "Selected App" header
             Item {
                 id: headerLeftSlot
                 Layout.fillWidth: true
@@ -436,7 +429,6 @@ Item {
                 }
             }
 
-            // Center: Segmented Mode Switcher
             Rectangle {
                 id: tabBar
                 Layout.preferredWidth: Variables.scaled(276)
@@ -517,7 +509,6 @@ Item {
                 }
             }
 
-            // Right: Animated Date navigator + optional Close button
             RowLayout {
                 spacing: Variables.spacing * 0.45
 
@@ -591,7 +582,6 @@ Item {
             }
         }
 
-        // MAIN ANIMATED CONTENT STACK
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -600,8 +590,6 @@ Item {
             Loader {
                 id: dailyLoader
                 anchors.fill: parent
-                // Content stays alive through the tab fade so exit
-                // animations show live content; unloaded otherwise.
                 active: viewRoot.activeTab === "daily" || viewRoot.dailyFocus > 0.02
                 sourceComponent: ColumnLayout {
                 anchors.fill: parent
@@ -612,12 +600,10 @@ Item {
                 scale: 0.96 + (0.04 * viewRoot.dailyFocus)
                 transform: Translate { x: Variables.scaled(-32) * (1.0 - viewRoot.dailyFocus) }
 
-                // Top Metrics Row
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Variables.spacing * 0.75
 
-                    // Hero Total Card
                     Rectangle {
                         id: heroTotalCard
                         Layout.fillWidth: true
@@ -749,7 +735,6 @@ Item {
                         }
                     }
 
-                    // Peak Hour Card
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
@@ -793,7 +778,6 @@ Item {
                         }
                     }
 
-                    // Daily Average Card
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
@@ -836,12 +820,10 @@ Item {
                     }
                 }
 
-                // Middle Charts Row: 48-Slot Hourly Timeline + 7-Day Week Strip
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Variables.spacing * 0.75
 
-                    // Hourly Activity (48 slots)
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1.45
@@ -937,7 +919,6 @@ Item {
                         }
                     }
 
-                    // 7-Day Week Strip (clickable bars)
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
@@ -1053,7 +1034,6 @@ Item {
                     }
                 }
 
-                // Bottom Section: Animated cross-slide between Top Apps List and App Controls
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1063,7 +1043,6 @@ Item {
                     border.width: Variables.borderWidth
                     clip: true
 
-                    // Single App Controls View
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Variables.spacing
@@ -1202,7 +1181,6 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // All Apps Top List
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Variables.spacing * 0.85
@@ -1373,8 +1351,6 @@ Item {
             Loader {
                 id: weeklyLoader
                 anchors.fill: parent
-                // Content stays alive through the tab fade so exit
-                // animations show live content; unloaded otherwise.
                 active: viewRoot.activeTab === "weekly" || viewRoot.weeklyFocus > 0.02
                 sourceComponent: ColumnLayout {
                 anchors.fill: parent
@@ -1387,7 +1363,6 @@ Item {
                     x: (viewRoot.activeTab === "limits" ? -1 : 1) * Variables.scaled(32) * (1.0 - viewRoot.weeklyFocus)
                 }
 
-                // 7x24 Heatmap + Summary Tiles
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Variables.scaled(248)
@@ -1538,7 +1513,6 @@ Item {
                             }
                         }
 
-                        // Side Summary Tiles
                         ColumnLayout {
                             id: sideTilesCol
                             width: Variables.scaled(172)
@@ -1593,7 +1567,6 @@ Item {
                     }
                 }
 
-                // Weekly Top Apps List
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1731,8 +1704,6 @@ Item {
             Loader {
                 id: limitsLoader
                 anchors.fill: parent
-                // Content stays alive through the tab fade so exit
-                // animations show live content; unloaded otherwise.
                 active: viewRoot.activeTab === "limits" || viewRoot.limitsFocus > 0.02
                 sourceComponent: Flickable {
                 anchors.fill: parent
@@ -1753,7 +1724,6 @@ Item {
                     width: parent.width
                     spacing: Variables.spacing * 0.75
 
-                    // Quick Toggles Row
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Variables.spacing * 0.75
@@ -1835,7 +1805,6 @@ Item {
                         }
                     }
 
-                    // Overall Daily Limit Card
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Variables.scaled(68)
@@ -1873,7 +1842,6 @@ Item {
                         }
                     }
 
-                    // Per-App Limits Card
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: appLimitsCol.implicitHeight + Variables.spacing * 2
@@ -1980,7 +1948,6 @@ Item {
                         }
                     }
 
-                    // Excluded Apps Card
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: excludedCol.implicitHeight + Variables.spacing * 2
@@ -2087,8 +2054,6 @@ Item {
             Loader {
                 id: pickerLoader
                 anchors.fill: parent
-                // Content stays alive through the tab fade so exit
-                // animations show live content; unloaded otherwise.
                 active: viewRoot.appPickerMode !== "" || viewRoot.pickerFocus > 0.02
                 sourceComponent: Rectangle {
                 readonly property alias pickerField: pickerInput

@@ -253,8 +253,10 @@ execute_ghostty_update() {
 
 # Activate the wallust-generated KDE color scheme. plasma-apply-colorscheme
 # writes kdeglobals and broadcasts the KConfig DBus notify, which live-reloads
-# the palette in every running Qt/KDE app (Dolphin included) — no restart
-# needed, even without a full Plasma session.
+# the palette in most running Qt/KDE apps (Dolphin included) — no restart
+# needed, even without a full Plasma session. The xdg-desktop-portal-kde
+# backend is the exception: it ignores that notify, so it gets restarted
+# below and reactivated on demand.
 execute_kde_theme_update() {
     if ! command -v plasma-apply-colorscheme >/dev/null 2>&1; then
         log_info "plasma-apply-colorscheme not found, skipping KDE color scheme update"
@@ -267,7 +269,12 @@ execute_kde_theme_update() {
         return 1
     fi
 
-    log_success "KDE color scheme updated (running apps reloaded live)"
+    # xdg-desktop-portal-kde ignores the KConfig reload broadcast, so its
+    # dialogs keep the palette from process start. Restarting it is cheap:
+    # D-Bus reactivates it on the next file dialog.
+    pkill -f xdg-desktop-portal-kde 2>/dev/null || true
+
+    log_success "KDE color scheme updated"
 }
 
 execute_theme_scripts() {
