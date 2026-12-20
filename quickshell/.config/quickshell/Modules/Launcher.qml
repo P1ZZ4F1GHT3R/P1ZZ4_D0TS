@@ -1067,6 +1067,18 @@ Rectangle {
             }
             if (root.searchMode !== Variables.launcherMode)
                 root.searchMode = Variables.launcherMode;
+
+            if (Variables.launcherOpen && Variables.launcherMode === "clipboard") {
+                searchInput.text = "";
+                resultsModel.clear();
+                clipboardFetcher.running = true;
+            }
+            if (Variables.launcherOpen && Variables.launcherMode === "emoji") {
+                searchInput.text = "";
+                resultsModel.clear();
+                loadEmojis();
+                filterResults("");
+            }
         }
 
         function onLauncherOpenChanged() {

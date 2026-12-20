@@ -154,6 +154,13 @@ Rectangle {
                 text: wsId
                 color: isOccupied ? Variables.textColor : Variables.backgroundColorUI
                 font.pixelSize: Variables.fontSize
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = "' + wsId + '" })')
+                }
             }
         }
 

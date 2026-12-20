@@ -243,50 +243,12 @@ Scope {
             }
         }
 
-        Item {
+        ShadowContainer {
             id: compositeContainer
             anchors.fill: parent
 
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Variables.shadowColor
-                shadowBlur: Variables.shadowBlur
-                shadowVerticalOffset: 0
-                shadowHorizontalOffset: 0
-            }
-
-            Shape {
-                id: screenBorderShape
+            ScreenBorder {
                 anchors.fill: parent
-                antialiasing: true
-
-                readonly property real bw: Variables.frameBorderWidth
-                readonly property real r: Variables.radius
-
-                ShapePath {
-                    id: framePath
-                    fillColor: Variables.uiColor
-                    strokeWidth: -1
-                    fillRule: ShapePath.OddEvenFill
-
-                    startX: 0
-                    startY: 0
-                    PathLine { x: screenBorderShape.width; y: 0 }
-                    PathLine { x: screenBorderShape.width; y: screenBorderShape.height }
-                    PathLine { x: 0; y: screenBorderShape.height }
-                    PathLine { x: 0; y: 0 }
-
-                    PathMove { x: screenBorderShape.bw + screenBorderShape.r; y: screenBorderShape.bw }
-                    PathLine { x: screenBorderShape.width - screenBorderShape.bw - screenBorderShape.r; y: screenBorderShape.bw }
-                    PathArc { x: screenBorderShape.width - screenBorderShape.bw; y: screenBorderShape.bw + screenBorderShape.r; radiusX: screenBorderShape.r; radiusY: screenBorderShape.r }
-                    PathLine { x: screenBorderShape.width - screenBorderShape.bw; y: screenBorderShape.height - screenBorderShape.bw - screenBorderShape.r }
-                    PathArc { x: screenBorderShape.width - screenBorderShape.bw - screenBorderShape.r; y: screenBorderShape.height - screenBorderShape.bw; radiusX: screenBorderShape.r; radiusY: screenBorderShape.r }
-                    PathLine { x: screenBorderShape.bw + screenBorderShape.r; y: screenBorderShape.height - screenBorderShape.bw }
-                    PathArc { x: screenBorderShape.bw; y: screenBorderShape.height - screenBorderShape.bw - screenBorderShape.r; radiusX: screenBorderShape.r; radiusY: screenBorderShape.r }
-                    PathLine { x: screenBorderShape.bw; y: screenBorderShape.bw + screenBorderShape.r }
-                    PathArc { x: screenBorderShape.bw + screenBorderShape.r; y: screenBorderShape.bw; radiusX: screenBorderShape.r; radiusY: screenBorderShape.r }
-                }
             }
 
             SettingsPanel {
@@ -384,6 +346,42 @@ Scope {
                 anchors {
                     bottom: parent.bottom
                     horizontalCenter: parent.horizontalCenter
+                }
+            }
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: PanelWindow {
+            id: extraBorderWindow
+
+            property var modelData
+
+            readonly property var preferredScreen: Quickshell.screens[parseInt(Variables.preferredMonitorIndex)] || Quickshell.screens[0]
+
+            screen: modelData
+            visible: screen !== preferredScreen
+
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+
+            color: "transparent"
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            mask: Region {}
+
+            ShadowContainer {
+                anchors.fill: parent
+
+                ScreenBorder {
+                    anchors.fill: parent
                 }
             }
         }

@@ -6,7 +6,7 @@ hl.config({
         resize_on_border = true,
         no_focus_fallback = true,
         allow_tearing = true,
-        layout = "scrolling",
+        layout = activeLayout,
 
         snap = {
             enabled = true,

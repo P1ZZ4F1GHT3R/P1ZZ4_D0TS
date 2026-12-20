@@ -27,7 +27,8 @@ gapsOut = 15
 borderSize = 2
 rounding = 16
 masterRatio = 0.6
-scrollingRatio = 0.6
+scrollingRatio = 0.5
+activeLayout = "scrolling"
 
 -- Animation timing
 animSpeed = 3

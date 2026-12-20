@@ -10,6 +10,7 @@ hl.config({
     master = {
         new_status = "master",
         mfact = masterRatio,
+        new_on_top = true
     },
 })
 

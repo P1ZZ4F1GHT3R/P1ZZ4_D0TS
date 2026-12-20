@@ -529,6 +529,13 @@ Rectangle {
                 return 0.20;                          
             }
 
+            readonly property real itemTilt: {
+                if (!PathView.view || PathView.view.currentIndex < 0) return 0;
+                let d = index - PathView.view.currentIndex;
+                d = Math.max(-2, Math.min(2, d));
+                return -d * 12;
+            }
+
             width: Variables.wallpaperCardWidth
             height: PathView.view.height
             z: distance === 0 ? 20 : (distance === 1 ? 10 : 0)
@@ -543,6 +550,19 @@ Rectangle {
                 height: parent.height - Variables.wallpaperCardInset
                 
                 scale: delegateRoot.itemScale
+
+                transform: Rotation {
+                    axis { x: 0; y: 1; z: 0 }
+                    angle: delegateRoot.itemTilt
+                    origin { x: scrollList.width / 2; y: scrollList.height / 2 }
+
+                    Behavior on angle {
+                        NumberAnimation {
+                            duration: root.scrollSpeed
+                            easing.type: easing.InOutQuad
+                        }
+                    }
+                }
 
                 Behavior on anchors.horizontalCenterOffset {
                     NumberAnimation {

@@ -161,22 +161,13 @@ Scope {
                     blur: 1.0
                 }
                 
-                Item {
+                ShadowContainer {
                     id: uiShadowContainer
                     anchors.fill: parent
 
                     visible: {
                         let preferred = Quickshell.screens[parseInt(Variables.preferredMonitorIndex)] || Quickshell.screens[0];
                         return screen === preferred;
-                    }
-
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        shadowEnabled: true
-                        shadowColor: Variables.shadowColor
-                        shadowBlur: Variables.shadowBlur
-                        shadowVerticalOffset: 0
-                        shadowHorizontalOffset: 0
                     }
 
                     Loader {
@@ -392,37 +383,22 @@ Scope {
                         }
                     }
 
-                    Shape {
-                        id: screenBorder
+                    ScreenBorder {
                         anchors.fill: parent
-                        antialiasing: true
-                        
-                        readonly property real bw: Variables.borderWidth * 4
-                        readonly property real r: Variables.radius
+                    }
+                }
 
-                        ShapePath {
-                            id: framePath
-                            fillColor: Variables.uiColor
-                            strokeWidth: -1
-                            fillRule: ShapePath.OddEvenFill
+                ShadowContainer {
+                    id: extraScreenBorderContainer
+                    anchors.fill: parent
 
-                            startX: 0
-                            startY: 0
-                            PathLine { x: screenBorder.width; y: 0 }
-                            PathLine { x: screenBorder.width; y: screenBorder.height }
-                            PathLine { x: 0; y: screenBorder.height }
-                            PathLine { x: 0; y: 0 }
+                    visible: {
+                        let preferred = Quickshell.screens[parseInt(Variables.preferredMonitorIndex)] || Quickshell.screens[0];
+                        return screen !== preferred;
+                    }
 
-                            PathMove { x: screenBorder.bw + screenBorder.r; y: screenBorder.bw }
-                            PathLine { x: screenBorder.width - screenBorder.bw - screenBorder.r; y: screenBorder.bw }
-                            PathArc { x: screenBorder.width - screenBorder.bw; y: screenBorder.bw + screenBorder.r; radiusX: screenBorder.r; radiusY: screenBorder.r }
-                            PathLine { x: screenBorder.width - screenBorder.bw; y: screenBorder.height - screenBorder.bw - screenBorder.r }
-                            PathArc { x: screenBorder.width - screenBorder.bw - screenBorder.r; y: screenBorder.height - screenBorder.bw; radiusX: screenBorder.r; radiusY: screenBorder.r }
-                            PathLine { x: screenBorder.bw + screenBorder.r; y: screenBorder.height - screenBorder.bw }
-                            PathArc { x: screenBorder.bw; y: screenBorder.height - screenBorder.bw - screenBorder.r; radiusX: screenBorder.r; radiusY: screenBorder.r }
-                            PathLine { x: screenBorder.bw; y: screenBorder.bw + screenBorder.r }
-                            PathArc { x: screenBorder.bw + screenBorder.r; y: screenBorder.bw; radiusX: screenBorder.r; radiusY: screenBorder.r }
-                        }
+                    ScreenBorder {
+                        anchors.fill: parent
                     }
                 }
 
