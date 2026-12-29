@@ -61,7 +61,7 @@ hl.config({
         animate_mouse_windowdragging = true,
         on_focus_under_fullscreen = 2,
         allow_session_lock_restore = true,
-        initial_workspace_tracking = false,
+        initial_workspace_tracking = true,
         focus_on_activate = true,
     }
 })

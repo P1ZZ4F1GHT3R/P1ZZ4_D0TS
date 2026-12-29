@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import QtCore
 import Quickshell
+import Quickshell.Io
 import "./"
 
 QtObject {
@@ -383,7 +384,377 @@ QtObject {
         }
     }
 
+    // ---- Hyprland variables.lua integration ----
+    // Metadata for the variables in ~/.config/hypr/config/variables.lua.
+    // The file is the source of truth: it is loaded on startup and every
+    // edit is written back immediately. Only variables present in the file
+    // show up as settings rows (hyprlandActiveVars), so adding or removing
+    // a variable in the file never requires syncing this list — stale
+    // metadata is simply unused. Defaults power the reset buttons.
+    readonly property var hyprlandModOptions: [
+        { value: "SUPER", label: "Super" },
+        { value: "ALT", label: "Alt" },
+        { value: "CTRL", label: "Ctrl" },
+        { value: "SHIFT", label: "Shift" }
+    ]
+    readonly property var hyprlandLayoutOptions: [
+        { value: "dwindle", label: "Dwindle" },
+        { value: "master", label: "Master" },
+        { value: "scrolling", label: "Scrolling" }
+    ]
+
+    readonly property var hyprlandDefaults: ({
+        hyprMainMod: "SUPER",
+        hyprSecondMod: "ALT",
+        hyprTerminal: "ghostty",
+        hyprFileManager: "dolphin",
+        hyprBrowser: "zen-browser",
+        hyprVolumeBrightness: 'os.getenv("HOME") .. "/.config/scripts/media/volume-brightness.sh"',
+        hyprConfigDir: 'os.getenv("HOME") .. "/.config/hypr"',
+        hyprScriptsDir: 'os.getenv("HOME") .. "/.config/scripts"',
+        hyprWallpaperDir: 'os.getenv("HOME") .. "/Pictures/wallpapers"',
+        hyprScreenshotDir: 'os.getenv("HOME") .. "/Pictures/Screenshots"',
+        hyprCursorTheme: "Vimix",
+        hyprCursorSize: "32",
+        hyprFontFamily: "Noto-Sans",
+        hyprFontMono: "Noto Sans Mono",
+        hyprGapsIn: 5,
+        hyprGapsOut: 15,
+        hyprBorderSize: 2,
+        hyprRounding: 16,
+        hyprMasterRatio: 0.6,
+        hyprScrollingRatio: 0.5,
+        hyprActiveLayout: "scrolling",
+        hyprAnimSpeed: 3,
+        hyprAnimSpeedFast: 2,
+        hyprAnimSpeedSlow: 5,
+        hyprOpacityActive: 0.8,
+        hyprOpacityInactive: 0.8,
+        hyprOpacityFloat: 0.9,
+        hyprOpacitySpecial: 0.6,
+        hyprOpacityFull: 1,
+    })
+
+    readonly property var hyprlandVars: ([
+        { key: "hyprMainMod", file: "mainMod", kind: "string", label: "Main modifier", description: "Primary Hyprland modifier key.", type: "choice", options: hyprlandModOptions },
+        { key: "hyprSecondMod", file: "secondMod", kind: "string", label: "Secondary modifier", description: "Secondary Hyprland modifier key.", type: "choice", options: hyprlandModOptions },
+        { key: "hyprTerminal", file: "terminal", kind: "string", label: "Terminal", description: "Default terminal application.", type: "input" },
+        { key: "hyprFileManager", file: "fileManager", kind: "string", label: "File manager", description: "Default file manager.", type: "input" },
+        { key: "hyprBrowser", file: "browser", kind: "string", label: "Browser", description: "Default browser.", type: "input" },
+        { key: "hyprVolumeBrightness", file: "volumeBrightness", kind: "raw", label: "Volume/brightness script", description: "Lua expression for the media helper script path.", type: "input" },
+        { key: "hyprConfigDir", file: "configDir", kind: "raw", label: "Hyprland config directory", description: "Lua expression for the config directory.", type: "input" },
+        { key: "hyprScriptsDir", file: "scriptsDir", kind: "raw", label: "Scripts directory", description: "Lua expression for the scripts directory.", type: "input" },
+        { key: "hyprWallpaperDir", file: "wallpaperDir", kind: "raw", label: "Wallpapers directory", description: "Lua expression for the wallpaper directory.", type: "input" },
+        { key: "hyprScreenshotDir", file: "screenshotDir", kind: "raw", label: "Screenshots directory", description: "Lua expression for the screenshots directory.", type: "input" },
+        { key: "hyprCursorTheme", file: "cursorTheme", kind: "string", label: "Cursor theme", description: "Hyprland cursor theme.", type: "input" },
+        { key: "hyprCursorSize", file: "cursorSize", kind: "string", label: "Cursor size", description: "Cursor size, stored as a quoted value.", type: "input" },
+        { key: "hyprFontFamily", file: "fontFamily", kind: "string", label: "Font family", description: "Application font, matches the quickshell font.", type: "input" },
+        { key: "hyprFontMono", file: "fontMono", kind: "string", label: "Monospace font", description: "Monospace font, matches the quickshell monospace font.", type: "input" },
+        { key: "hyprGapsIn", file: "gapsIn", kind: "number", label: "Inner gaps", description: "Gaps between tiled windows.", type: "slider", min: 0, max: 50 },
+        { key: "hyprGapsOut", file: "gapsOut", kind: "number", label: "Outer gaps", description: "Gaps between windows and monitor edges.", type: "slider", min: 0, max: 100 },
+        { key: "hyprBorderSize", file: "borderSize", kind: "number", label: "Border size", description: "Window border thickness.", type: "slider", min: 0, max: 10 },
+        { key: "hyprRounding", file: "rounding", kind: "number", label: "Rounding", description: "Window corner rounding.", type: "slider", min: 0, max: 50 },
+        { key: "hyprMasterRatio", file: "masterRatio", kind: "number", label: "Master ratio", description: "Master stack split ratio, e.g. 0.6.", type: "input" },
+        { key: "hyprScrollingRatio", file: "scrollingRatio", kind: "number", label: "Scrolling ratio", description: "Scrolling layout split ratio, e.g. 0.5.", type: "input" },
+        { key: "hyprActiveLayout", file: "activeLayout", kind: "string", label: "Active layout", description: "Default window layout.", type: "choice", options: hyprlandLayoutOptions },
+        { key: "hyprAnimSpeed", file: "animSpeed", kind: "number", label: "Animation speed", description: "General animation speed multiplier.", type: "slider", min: 1, max: 10 },
+        { key: "hyprAnimSpeedFast", file: "animSpeedFast", kind: "number", label: "Fast animation speed", description: "Fast animation speed multiplier.", type: "slider", min: 1, max: 10 },
+        { key: "hyprAnimSpeedSlow", file: "animSpeedSlow", kind: "number", label: "Slow animation speed", description: "Slow animation speed multiplier.", type: "slider", min: 1, max: 10 },
+        { key: "hyprOpacityActive", file: "opacityActive", kind: "number", label: "Active opacity", description: "Opacity of focused windows.", type: "slider", min: 0, max: 100, factor: 0.01, suffix: "%" },
+        { key: "hyprOpacityInactive", file: "opacityInactive", kind: "number", label: "Inactive opacity", description: "Opacity of unfocused windows.", type: "slider", min: 0, max: 100, factor: 0.01, suffix: "%" },
+        { key: "hyprOpacityFloat", file: "opacityFloat", kind: "number", label: "Floating opacity", description: "Opacity of floating windows.", type: "slider", min: 0, max: 100, factor: 0.01, suffix: "%" },
+        { key: "hyprOpacitySpecial", file: "opacitySpecial", kind: "number", label: "Special workspace opacity", description: "Opacity of the special workspace.", type: "slider", min: 0, max: 100, factor: 0.01, suffix: "%" },
+        { key: "hyprOpacityFull", file: "opacityFull", kind: "number", label: "Full opacity", description: "Full opacity window value.", type: "slider", min: 0, max: 100, factor: 0.01, suffix: "%" },
+    ])
+
+    property string hyprMainMod: hyprlandDefaults.hyprMainMod
+    property string hyprSecondMod: hyprlandDefaults.hyprSecondMod
+    property string hyprTerminal: hyprlandDefaults.hyprTerminal
+    property string hyprFileManager: hyprlandDefaults.hyprFileManager
+    property string hyprBrowser: hyprlandDefaults.hyprBrowser
+    property string hyprVolumeBrightness: hyprlandDefaults.hyprVolumeBrightness
+    property string hyprConfigDir: hyprlandDefaults.hyprConfigDir
+    property string hyprScriptsDir: hyprlandDefaults.hyprScriptsDir
+    property string hyprWallpaperDir: hyprlandDefaults.hyprWallpaperDir
+    property string hyprScreenshotDir: hyprlandDefaults.hyprScreenshotDir
+    property string hyprCursorTheme: hyprlandDefaults.hyprCursorTheme
+    property string hyprCursorSize: hyprlandDefaults.hyprCursorSize
+    property string hyprFontFamily: hyprlandDefaults.hyprFontFamily
+    property string hyprFontMono: hyprlandDefaults.hyprFontMono
+    property int hyprGapsIn: hyprlandDefaults.hyprGapsIn
+    property int hyprGapsOut: hyprlandDefaults.hyprGapsOut
+    property int hyprBorderSize: hyprlandDefaults.hyprBorderSize
+    property int hyprRounding: hyprlandDefaults.hyprRounding
+    property real hyprMasterRatio: hyprlandDefaults.hyprMasterRatio
+    property real hyprScrollingRatio: hyprlandDefaults.hyprScrollingRatio
+    property string hyprActiveLayout: hyprlandDefaults.hyprActiveLayout
+    property int hyprAnimSpeed: hyprlandDefaults.hyprAnimSpeed
+    property int hyprAnimSpeedFast: hyprlandDefaults.hyprAnimSpeedFast
+    property int hyprAnimSpeedSlow: hyprlandDefaults.hyprAnimSpeedSlow
+    property real hyprOpacityActive: hyprlandDefaults.hyprOpacityActive
+    property real hyprOpacityInactive: hyprlandDefaults.hyprOpacityInactive
+    property real hyprOpacityFloat: hyprlandDefaults.hyprOpacityFloat
+    property real hyprOpacitySpecial: hyprlandDefaults.hyprOpacitySpecial
+    property real hyprOpacityFull: hyprlandDefaults.hyprOpacityFull
+
+    property string hyprlandFilePath: "$HOME/.config/hypr/config/variables.lua"
+    property var hyprlandLines: []
+    property var hyprlandEntries: []
+    property var hyprlandActiveVars: []
+    property var hyprlandPending: null
+    property bool hyprlandLoaded: false
+
+    function hyprlandMetaByFile(fileKey) {
+        for (let i = 0; i < hyprlandVars.length; i++)
+            if (hyprlandVars[i].file === fileKey)
+                return hyprlandVars[i]
+        return null
+    }
+
+    function hyprlandMetaByKey(key) {
+        for (let i = 0; i < hyprlandVars.length; i++)
+            if (hyprlandVars[i].key === key)
+                return hyprlandVars[i]
+        return null
+    }
+
+    function hyprlandEscape(str) {
+        return str.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+    }
+
+    function hyprlandUtf8Bytes(str) {
+        const bytes = []
+        for (let i = 0; i < str.length; i++) {
+            let code = str.charCodeAt(i)
+            if (code < 0x80) {
+                bytes.push(code)
+            } else if (code < 0x800) {
+                bytes.push(0xC0 | (code >> 6), 0x80 | (code & 0x3F))
+            } else if (code >= 0xD800 && code <= 0xDBFF && i + 1 < str.length) {
+                const next = str.charCodeAt(++i)
+                code = 0x10000 + ((code & 0x3FF) << 10) + (next & 0x3FF)
+                bytes.push(0xF0 | (code >> 18), 0x80 | ((code >> 12) & 0x3F),
+                           0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F))
+            } else {
+                bytes.push(0xE0 | (code >> 12), 0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F))
+            }
+        }
+        return bytes
+    }
+
+    function hyprlandBase64(str) {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        const bytes = hyprlandUtf8Bytes(str)
+        let output = ""
+        for (let i = 0; i < bytes.length; i += 3) {
+            const b0 = bytes[i]
+            const has1 = i + 1 < bytes.length
+            const has2 = i + 2 < bytes.length
+            const b1 = has1 ? bytes[i + 1] : 0
+            const b2 = has2 ? bytes[i + 2] : 0
+            output += chars[b0 >> 2]
+            output += chars[((b0 & 3) << 4) | (b1 >> 4)]
+            output += has1 ? chars[((b1 & 15) << 2) | (b2 >> 6)] : "="
+            output += has2 ? chars[b2 & 63] : "="
+        }
+        return output
+    }
+
+    function hyprlandParse(content) {
+        if (content.trim() === "") {
+            hyprlandTemplate()
+            return
+        }
+        const lines = content.split("\n")
+        const parsed = []
+        for (let i = 0; i < lines.length; i++) {
+            const match = lines[i].match(/^(\s*)([A-Za-z_]\w*)(\s*=\s*)([\s\S]*)$/)
+            if (!match)
+                continue
+            const meta = hyprlandMetaByFile(match[2])
+            if (meta === null)
+                continue
+            const rest = match[4]
+            let inString = false
+            let commentIndex = -1
+            for (let j = 0; j < rest.length; j++) {
+                const ch = rest[j]
+                if (ch === '"')
+                    inString = !inString
+                else if (!inString && ch === "-" && rest[j + 1] === "-") {
+                    commentIndex = j
+                    break
+                }
+            }
+            let valuePart = rest
+            let suffix = ""
+            if (commentIndex >= 0) {
+                valuePart = rest.substring(0, commentIndex)
+                suffix = rest.substring(commentIndex)
+            }
+            const trailingWs = valuePart.match(/\s*$/)[0]
+            if (trailingWs.length > 0) {
+                valuePart = valuePart.substring(0, valuePart.length - trailingWs.length)
+                suffix = trailingWs + suffix
+            }
+            let display = valuePart
+            if (meta.kind === "string" && valuePart.length >= 2
+                    && valuePart.startsWith('"') && valuePart.endsWith('"'))
+                display = valuePart.substring(1, valuePart.length - 1)
+                    .replace(/\\"/g, '"').replace(/\\\\/g, "\\")
+            parsed.push({
+                meta: meta,
+                lineIndex: i,
+                prefix: match[1] + match[2] + match[3],
+                suffix: suffix,
+                loaded: display
+            })
+        }
+        hyprlandLines = lines
+        hyprlandEntries = parsed
+        const activeFiles = {}
+        for (let i = 0; i < parsed.length; i++)
+            activeFiles[parsed[i].meta.file] = true
+        const active = []
+        for (let i = 0; i < hyprlandVars.length; i++)
+            if (activeFiles[hyprlandVars[i].file] === true)
+                active.push(hyprlandVars[i])
+        hyprlandActiveVars = active
+        for (let i = 0; i < parsed.length; i++) {
+            const entry = parsed[i]
+            if (entry.meta.kind === "number") {
+                const num = parseFloat(entry.loaded)
+                if (isFinite(num))
+                    root[entry.meta.key] = num
+            } else {
+                root[entry.meta.key] = entry.loaded
+            }
+        }
+        hyprlandLoaded = true
+    }
+
+    function hyprlandDefaultDisplay(meta) {
+        return String(hyprlandDefaults[meta.key])
+    }
+
+    function hyprlandTemplate() {
+        const lines = []
+        const parsed = []
+        for (let i = 0; i < hyprlandVars.length; i++) {
+            const meta = hyprlandVars[i]
+            const display = hyprlandDefaultDisplay(meta)
+            const rendered = meta.kind === "string" ? '"' + hyprlandEscape(display) + '"' : display
+            lines.push(meta.file + " = " + rendered)
+            parsed.push({
+                meta: meta,
+                lineIndex: lines.length - 1,
+                prefix: meta.file + " = ",
+                suffix: "",
+                loaded: display
+            })
+        }
+        hyprlandLines = lines
+        hyprlandEntries = parsed
+        hyprlandActiveVars = hyprlandVars.slice()
+        hyprlandLoaded = true
+    }
+
+    function hyprlandCurrentDisplay(meta) {
+        const value = root[meta.key]
+        if (meta.kind === "number")
+            return String(Math.round(Number(value) * 1000000) / 1000000)
+        return String(value)
+    }
+
+    function hyprlandBuildLines() {
+        const newLines = hyprlandLines.slice()
+        for (let i = 0; i < hyprlandEntries.length; i++) {
+            const entry = hyprlandEntries[i]
+            const current = hyprlandCurrentDisplay(entry.meta)
+            const unchanged = entry.meta.kind === "number"
+                ? Number(current) === Number(entry.loaded)
+                : current === entry.loaded
+            if (unchanged)
+                continue
+            const rendered = entry.meta.kind === "string"
+                ? '"' + hyprlandEscape(current) + '"' : current
+            newLines[entry.lineIndex] = entry.prefix + rendered + entry.suffix
+        }
+        return newLines
+    }
+
+    function hyprlandMarkSaved() {
+        if (hyprlandPending === null)
+            return
+        hyprlandLines = hyprlandPending.lines
+        for (let i = 0; i < hyprlandEntries.length; i++) {
+            const entry = hyprlandEntries[i]
+            const display = hyprlandPending.displays[entry.meta.key]
+            if (display !== undefined)
+                entry.loaded = display
+        }
+        hyprlandPending = null
+    }
+
+    function hyprlandWrite() {
+        if (!hyprlandLoaded)
+            return
+        const newLines = hyprlandBuildLines()
+        const displays = {}
+        for (let i = 0; i < hyprlandEntries.length; i++) {
+            const entry = hyprlandEntries[i]
+            displays[entry.meta.key] = hyprlandCurrentDisplay(entry.meta)
+        }
+        hyprlandPending = { lines: newLines, displays: displays }
+        hyprlandWriteProcess.command = [
+            "bash", "-c",
+            "printf '%s' " + hyprlandBase64(newLines.join("\n"))
+                + " | base64 -d > " + hyprlandFilePath + " && printf 'OK' || printf 'FAIL'"
+        ]
+        hyprlandWriteProcess.running = false
+        hyprlandWriteProcess.running = true
+    }
+
+    function queueHyprlandWrite() {
+        if (hyprlandLoaded)
+            hyprlandWriteTimer.restart()
+    }
+
+    function noteSettingChanged(key) {
+        if (hyprlandMetaByKey(key) !== null)
+            queueHyprlandWrite()
+    }
+
+    property Timer hyprlandWriteTimer: Timer {
+        interval: 400
+        repeat: false
+        onTriggered: root.hyprlandWrite()
+    }
+
+    property Process hyprlandReadProcess: Process {
+        command: ["bash", "-c", "cat " + root.hyprlandFilePath]
+        stdout: StdioCollector {
+            onStreamFinished: root.hyprlandParse(this.text)
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (this.text.trim() !== "")
+                    root.hyprlandTemplate()
+            }
+        }
+    }
+
+    property Process hyprlandWriteProcess: Process {
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (this.text.trim() === "OK")
+                    root.hyprlandMarkSaved()
+            }
+        }
+    }
+
     Component.onCompleted: {
+        hyprlandReadProcess.running = true
         if (activePasswordPreset === "custom" && customPasswordPreset.length > 0) {
             customPresetName = "Imported custom"
             saveCustomPasswordPreset()
@@ -419,7 +790,6 @@ QtObject {
         toolBar = false;
         notifWidget = false;
         expandedState = false;
-        screenTimeOpen = false;
         volumeOSD = false;
         brightnessOSD = false;
         osdPreExpanded = false;
@@ -466,7 +836,7 @@ QtObject {
             openSettings(true);
     }
 
-    property bool screenTimeOpen: false
+    readonly property bool screenTimeOpen: launcherOpen && launcherMode === "screentime"
 
     function openScreenTime() {
         if (lockScreen)
@@ -477,7 +847,6 @@ QtObject {
         controlCenter = false;
         wallpaperPicker = false;
         wallpaperPreview = false;
-        launcherOpen = false;
         powerMenu = false;
         toolBar = false;
         notifWidget = false;
@@ -485,11 +854,13 @@ QtObject {
         volumeOSD = false;
         brightnessOSD = false;
         osdPreExpanded = false;
-        screenTimeOpen = true;
+        launcherMode = "screentime";
+        launcherOpen = true;
     }
 
     function closeScreenTime() {
-        screenTimeOpen = false;
+        if (launcherOpen && launcherMode === "screentime")
+            launcherOpen = false;
     }
 
     function toggleScreenTime() {
@@ -571,48 +942,43 @@ QtObject {
     onLockScreenChanged: {
         if (lockScreen) {
             closeSettings();
-            screenTimeOpen = false;
+            closeScreenTime();
         }
     }
 
     onWallpaperPickerChanged: {
         if (wallpaperPicker) {
             if (settingsOpen) closeSettings();
-            screenTimeOpen = false;
+            closeScreenTime();
         }
     }
 
     onPowerMenuChanged: {
         if (powerMenu) {
             if (settingsOpen) closeSettings();
-            screenTimeOpen = false;
+            closeScreenTime();
         }
     }
 
     onToolBarChanged: {
         if (toolBar) {
             if (settingsOpen) closeSettings();
-            screenTimeOpen = false;
+            closeScreenTime();
         }
     }
 
     onNotifWidgetChanged: {
         if (notifWidget) {
             if (settingsOpen) closeSettings();
-            screenTimeOpen = false;
+            closeScreenTime();
         }
     }
 
     onControlCenterChanged: {
         if (controlCenter) {
             if (settingsOpen) closeSettings();
-            screenTimeOpen = false;
+            closeScreenTime();
         }
-    }
-
-    onLauncherOpenChanged: {
-        if (launcherOpen)
-            screenTimeOpen = false;
     }
 
     property Settings legacyProfilePictureSettings: Settings {

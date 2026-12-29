@@ -199,6 +199,8 @@ Item {
         { type: "activation", fillHeight: true },
     ]
 
+    property var hyprlandSettings: Variables.hyprlandActiveVars
+
     property var categories: [
         { name: "Shell", icon: "", subtitle: "Interaction & layout", settings: shellSettings },
         { name: "Media", icon: "󰎇", subtitle: "Playback & notifications", settings: mediaSettings },
@@ -207,6 +209,7 @@ Item {
         { name: "Wellbeing", icon: "󰔟", subtitle: "Screen time & limits", settings: wellbeingSettings },
         { name: "Appearance", icon: "", subtitle: "Palette & surfaces", settings: appearanceSettings },
         { name: "Lockscreen", icon: "󰌾", subtitle: "Animation details", settings: lockscreenSettings },
+        { name: "Hyprland", icon: "", subtitle: "Window manager variables", settings: hyprlandSettings },
         { name: "Activation", icon: "", subtitle: "Activate your copy of Linux here", settings: activationSettings },
     ]
 
@@ -229,16 +232,36 @@ Item {
             return;
         }
 
-        Variables[key] = value;
+        const hyprMeta = Variables.hyprlandMetaByKey(key);
+        if (hyprMeta !== null && hyprMeta.kind === "number") {
+            if (String(value).trim() === "")
+                return;
+            const num = Number(value);
+            if (!isFinite(num))
+                return;
+            Variables[key] = Math.round(num * 1000000) / 1000000;
+        } else {
+            Variables[key] = value;
+        }
+        Variables.noteSettingChanged(key);
+    }
+
+    function settingDefault(key) {
+        if (Variables.settingDefaults[key] !== undefined)
+            return Variables.settingDefaults[key];
+        return Variables.hyprlandDefaults[key];
     }
 
     function resetSetting(key) {
-        if (Variables.settingDefaults[key] !== undefined)
-            Variables[key] = Variables.settingDefaults[key];
+        const value = settingDefault(key);
+        if (value !== undefined) {
+            Variables[key] = value;
+            Variables.noteSettingChanged(key);
+        }
     }
 
     function isSettingDefault(key) {
-        return Variables[key] === Variables.settingDefaults[key];
+        return Variables[key] === settingDefault(key);
     }
 
     Loader {

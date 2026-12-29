@@ -20,7 +20,6 @@ Rectangle {
         || Variables.powerMenu
         || Variables.toolBar
         || Variables.notifWidget
-        || Variables.screenTimeOpen
         || Variables.volumeOSD
         || Variables.brightnessOSD
     )
@@ -259,18 +258,18 @@ Rectangle {
 
         anchors.fill: parent
         hoverEnabled: true
-        enabled: !Variables.settingsOpen && !Variables.screenTimeOpen
+        enabled: !Variables.settingsOpen
 
         onClicked: {
-            if (Variables.lockScreen || Variables.settingsOpen || Variables.screenTimeOpen) return;
+            if (Variables.lockScreen || Variables.settingsOpen) return;
             Variables.clickEnabled && !Variables.expandedState && !Variables.powerMenu && !Variables.toolBar && !Variables.notifWidget ? Variables.expandedState = true : Variables.expandedState = false
         }
         onEntered: {
-            if (Variables.lockScreen || Variables.settingsOpen || Variables.screenTimeOpen) return;
+            if (Variables.lockScreen || Variables.settingsOpen) return;
             Variables.hoverEnabled && !Variables.powerMenu && !Variables.toolBar && !Variables.notifWidget ? hovertimer.start() : null
         }
         onExited: {
-            if (Variables.lockScreen || Variables.settingsOpen || Variables.screenTimeOpen) return;
+            if (Variables.lockScreen || Variables.settingsOpen) return;
             Variables.hoverEnabled ? (Variables.expandedState = false, hovertimer.stop()) : null
         }
     }
@@ -372,7 +371,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 opacity: active ? 1.0 : 0.0
                 visible: active && (Variables.enableMusicIcon || Variables.expandedState)
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && !Variables.powerMenu && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+                active: !Variables.settingsOpen && !Variables.powerMenu && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -394,7 +393,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && !(notchRoot.activePlayer !== null && Variables.expandedState) && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+                active: !Variables.settingsOpen && !(notchRoot.activePlayer !== null && Variables.expandedState) && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -414,9 +413,15 @@ Rectangle {
                 id: notificationWidgetLoader
 
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                Layout.minimumHeight: 0
+                Layout.maximumWidth: item ? item.implicitWidth : 0
+                Layout.maximumHeight: item ? item.implicitHeight : 0
                 opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.notifWidget && !Variables.powerMenu && !Variables.notchHidden && !Variables.toolBar && !Variables.lockScreen
+                active: !Variables.settingsOpen && Variables.notifWidget && !Variables.powerMenu && !Variables.notchHidden && !Variables.toolBar && !Variables.lockScreen
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -434,7 +439,7 @@ Rectangle {
 
             Loader {
                 id: powerMenuLoader
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.powerMenu && !Variables.notchHidden
+                active: !Variables.settingsOpen && Variables.powerMenu && !Variables.notchHidden
                 opacity: active ? 1.0 : 0.0
                 visible: active
                 source: "../Widgets/PowerMenuWidget.qml"
@@ -451,27 +456,10 @@ Rectangle {
 
             Loader {
                 id: captureMenuLoader
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.toolBar && !Variables.notchHidden
+                active: !Variables.settingsOpen && Variables.toolBar && !Variables.notchHidden
                 opacity: active ? 1.0 : 0.0
                 visible: active
                 source: "ToolBar.qml"
-                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                focus: true
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Variables.fadeAnimation
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-
-            Loader {
-                id: screenTimePopupLoader
-                active: !Variables.settingsOpen && Variables.screenTimeOpen && !Variables.notchHidden
-                opacity: active ? 1.0 : 0.0
-                visible: active
-                source: "../Widgets/ScreenTimePopup.qml"
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 focus: true
 
@@ -489,7 +477,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
                 opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.enableVisualizer && !Variables.powerMenu && !Variables.expandedState && !Variables.lockScreen && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+                active: !Variables.settingsOpen && Variables.enableVisualizer && !Variables.powerMenu && !Variables.expandedState && !Variables.lockScreen && !Variables.notifWidget && !Variables.pomodoroClock && notchRoot.activePlayer !== null && !Variables.volumeOSD && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -512,7 +500,7 @@ Rectangle {
                 z: 10
 
                 opacity: Variables.volumeOSD ? 1.0 : 0.0
-                visible: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.volumeOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
+                visible: !Variables.settingsOpen && Variables.volumeOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.brightnessOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -529,7 +517,7 @@ Rectangle {
                 z: 10
 
                 opacity: Variables.brightnessOSD ? 1.0 : 0.0
-                visible: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.brightnessOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.notchHidden && !Variables.toolBar
+                visible: !Variables.settingsOpen && Variables.brightnessOSD && !Variables.powerMenu && !Variables.notifWidget && !Variables.volumeOSD && !Variables.notchHidden && !Variables.toolBar
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -545,7 +533,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 opacity: active ? 1.0 : 0.0
                 visible: active
-                active: !Variables.settingsOpen && !Variables.screenTimeOpen && Variables.isRecording && !Variables.powerMenu && !Variables.notifWidget && !Variables.expandedState && !Variables.toolBar
+                active: !Variables.settingsOpen && Variables.isRecording && !Variables.powerMenu && !Variables.notifWidget && !Variables.expandedState && !Variables.toolBar
 
                 Behavior on opacity {
                     NumberAnimation {

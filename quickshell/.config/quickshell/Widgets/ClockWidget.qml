@@ -35,7 +35,7 @@ Text {
 
     Timer {
         interval: 1000
-        running: true
+        running: clockItem.opacity > 0.01
         repeat: true
         triggeredOnStart: true
         onTriggered: clockItem.updateText()

@@ -11,9 +11,21 @@ Item {
     readonly property var notification: daemon ? daemon.currentPopup : Variables.currentNotif
     property bool expanded: false
 
-    readonly property real collapsedWidth: Variables.width * 8
-    readonly property real expandedWidth: Variables.width * 12
+    readonly property real iconSize: Math.max(Variables.fontSize * 2.4, Variables.height * 2)
+    readonly property real contentWidth: {
+        const hasIcon = notification !== null && notification !== undefined
+        const columnWidth = Math.max(headerLayout.implicitWidth, bodyMetrics.advanceWidth)
+        return columnWidth + Variables.circleWidth
+            + (hasIcon ? iconSize : 0)
+            + Variables.spacing * (hasIcon ? 4 : 3)
+    }
     readonly property real contentHeight: notifLayout.implicitHeight + (Variables.spacing * 2) + progressBarTrack.height
+
+    readonly property real minWidth: Variables.width * 4
+    readonly property real collapsedMaxWidth: Variables.width * 8
+    readonly property real maxWidth: Variables.width * 12
+    readonly property real minHeight: Variables.height * 4
+    readonly property real maxHeight: Variables.height * 8
 
     readonly property int urgencyLevel: {
         if (!notification || notification.urgency === undefined)
@@ -27,31 +39,10 @@ Item {
 
     readonly property int hoverAnimDuration: Math.round(Variables.activeDurationUI * 0.5)
 
-    implicitWidth: expanded ? expandedWidth : collapsedWidth
-    implicitHeight: expanded
-        ? Math.max(Variables.height * 5, contentHeight)
-        : Math.max(Variables.height * 4, contentHeight)
+    implicitWidth: Math.min(Math.max(contentWidth, minWidth),
+        expanded ? maxWidth : collapsedMaxWidth)
+    implicitHeight: Math.min(Math.max(contentHeight, minHeight), maxHeight)
     Layout.fillWidth: expanded
-
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: root.expanded
-                ? Variables.activeDurationUI
-                : Variables.activeDurationUI * 0.8
-            easing.type: Variables.activeAnimationUI
-            easing.overshoot: root.expanded ? 1.15 : 0.85
-        }
-    }
-
-    Behavior on implicitHeight {
-        NumberAnimation {
-            duration: root.expanded
-                ? Variables.activeDurationUI * 0.8
-                : Variables.activeDurationUI
-            easing.type: Variables.activeAnimationUI
-            easing.overshoot: root.expanded ? 1.15 : 0.85
-        }
-    }
 
     function appInitial() {
         const app = daemon && notification ? daemon.notificationApp(notification) : ""
@@ -107,6 +98,12 @@ Item {
                 progressAnim.restart()
             }
         }
+    }
+
+    TextMetrics {
+        id: bodyMetrics
+        font.pixelSize: Variables.fontSize
+        text: bodyText.text
     }
 
     RowLayout {
@@ -177,6 +174,7 @@ Item {
             clip: true
 
             RowLayout {
+                id: headerLayout
                 Layout.fillWidth: true
                 spacing: Variables.spacing * 0.4
 
@@ -214,6 +212,7 @@ Item {
             }
 
             Text {
+                id: bodyText
                 Layout.fillWidth: true
                 color: Variables.textColor
                 textFormat: Text.PlainText
